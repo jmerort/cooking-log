@@ -1,24 +1,23 @@
-"""Ventana de cooking-log (PySide6)."""
+"""Interfaz gráfica: ventana principal y formulario de recetas (PySide6)."""
 
-import sys
 from html import escape
 
 from PySide6.QtCore import QStringListModel, Qt
 from PySide6.QtWidgets import (
-    QApplication, QCompleter, QDialog, QFormLayout, QHBoxLayout, QHeaderView, QLabel,
+    QCompleter, QDialog, QFormLayout, QHBoxLayout, QHeaderView, QLabel,
     QLineEdit, QListWidget, QMainWindow, QMessageBox, QPlainTextEdit,
     QPushButton, QSpinBox, QSplitter, QTableWidget, QTableWidgetItem,
     QStyledItemDelegate, QTabWidget, QTextBrowser, QVBoxLayout, QWidget,
 )
 
-import estilo
 import logic
+import styles
 
 HUECO = "<p class='hueco'>&nbsp;</p>"  # separación entre fichas
 
 
 def boton(texto, accion, tipo=""):
-    """Tipos con aspecto propio en estilo.py: principal, peligro y redondo."""
+    """Tipos con aspecto propio en styles.py: principal, peligro y redondo."""
     b = QPushButton(texto)
     b.setProperty("tipo", tipo)
     b.setAutoDefault(False)  # que Intro no pulse botones al editar una celda
@@ -64,7 +63,7 @@ def con_botones(selector):
 def visor():
     """Cuadro de texto con el estilo de las recetas."""
     texto = QTextBrowser()
-    texto.document().setDefaultStyleSheet(estilo.DOCUMENTO)
+    texto.document().setDefaultStyleSheet(styles.DOCUMENTO)
     texto.document().setDocumentMargin(24)
     return texto
 
@@ -220,8 +219,12 @@ class DialogoReceta(QDialog):
 
 
 class Ventana(QMainWindow):
-    def __init__(self, recetas, despensa):
+    """Recibe los datos y las funciones con las que guardarlos."""
+
+    def __init__(self, recetas, despensa, guardar_recetas, guardar_despensa):
         super().__init__()
+        self.guardar_recetas = guardar_recetas
+        self.guardar_despensa = guardar_despensa
         self.recetas = recetas
         self.despensa = despensa
         self.setWindowTitle("cooking-log")
@@ -229,7 +232,7 @@ class Ventana(QMainWindow):
 
         pestanas = QTabWidget()
         pestanas.addTab(self.crear_recetas(), "Recipes")
-        pestanas.addTab(self.crear_despensa(), "Pantry")
+        pestanas.addTab(self.crear_despensa(), "Groceries")
         self.sugerencias = visor()
         pagina = QWidget()
         columna = QVBoxLayout(pagina)
@@ -252,7 +255,7 @@ class Ventana(QMainWindow):
         self.detalle = visor()
         self.control_raciones = con_botones(self.raciones)
         self.boton_cocinado = boton("Cooked", self.cocinar, "principal")
-        self.boton_cocinado.setToolTip("Subtract the ingredients used from the pantry")
+        self.boton_cocinado.setToolTip("Subtract the ingredients used from your groceries")
         self.boton_editar = boton("Edit", self.editar_receta)
         self.boton_borrar = boton("Delete", self.borrar_receta, "peligro")
 
@@ -337,15 +340,15 @@ class Ventana(QMainWindow):
         otras = [r for r in self.recetas if r is not editada]
         return logic.catalogo(otras, self.despensa)
 
-    def guardar_recetas(self, seleccion):
-        logic.guardar(logic.RECETAS, self.recetas)
+    def recetas_cambiadas(self, seleccion):
+        self.guardar_recetas(self.recetas)
         self.refrescar_recetas(seleccion)
 
     def anadir_receta(self):
         dialogo = DialogoReceta(self, self.conocidos())
         if dialogo.exec():
             self.recetas.append(dialogo.receta)
-            self.guardar_recetas(len(self.recetas) - 1)
+            self.recetas_cambiadas(len(self.recetas) - 1)
 
     def editar_receta(self):
         numero = self.lista.currentRow()
@@ -353,7 +356,7 @@ class Ventana(QMainWindow):
         dialogo = DialogoReceta(self, self.conocidos(receta), receta)
         if dialogo.exec():
             self.recetas[numero] = dialogo.receta
-            self.guardar_recetas(numero)
+            self.recetas_cambiadas(numero)
 
     def borrar_receta(self):
         numero = self.lista.currentRow()
@@ -361,7 +364,7 @@ class Ventana(QMainWindow):
         respuesta = QMessageBox.question(self, "Delete recipe", f"Delete “{nombre}”?")
         if respuesta == QMessageBox.StandardButton.Yes:
             del self.recetas[numero]
-            self.guardar_recetas(numero)
+            self.recetas_cambiadas(numero)
 
     def cocinar(self):
         """Enseña lo que se va a restar de la despensa y, si se acepta, lo resta."""
@@ -369,17 +372,17 @@ class Ventana(QMainWindow):
         despensa, cambios, sin_descontar = logic.cocinar(receta, raciones, self.despensa)
         detalle = ""
         if cambios:
-            detalle += "<p>To be subtracted from the pantry:</p><ul>"
+            detalle += "<p>To be subtracted from your groceries:</p><ul>"
             for antes, despues in cambios:
                 queda = logic.texto_cantidad(despues) if despues else "used up"
                 linea = f"{mayuscula(antes['nombre'])}: {logic.texto_cantidad(antes)} → {queda}"
                 detalle += f"<li>{escape(linea)}</li>"
             detalle += "</ul>"
         else:
-            detalle += "<p>There is nothing to subtract from the pantry.</p>"
+            detalle += "<p>There is nothing to subtract from your groceries.</p>"
         if sin_descontar:
             detalle += (
-                "<p>Not subtracted (not in the pantry, no quantity, or a "
+                "<p>Not subtracted (not in your groceries, no quantity, or a "
                 f"different unit): {escape(', '.join(sin_descontar))}.</p>"
             )
         racion = "serving" if raciones == 1 else "servings"
@@ -397,7 +400,7 @@ class Ventana(QMainWindow):
         mensaje.exec()
         if mensaje.clickedButton() is descontar:
             self.despensa = despensa
-            logic.guardar(logic.DESPENSA, self.despensa)
+            self.guardar_despensa(self.despensa)
             self.refrescar_despensa()
 
     # --- Pestaña Despensa ---
@@ -485,7 +488,7 @@ class Ventana(QMainWindow):
                 break
         else:
             self.despensa.append(nuevo)
-        logic.guardar(logic.DESPENSA, self.despensa)
+        self.guardar_despensa(self.despensa)
         self.refrescar_despensa()
         self.tabla.selectRow(self.despensa.index(nuevo))
         self.nuevo.clear()
@@ -501,7 +504,7 @@ class Ventana(QMainWindow):
             avisar_cantidad(self, ingrediente["nombre"])
         else:
             ingrediente.update(cantidad=cantidad, unidad=unidad)
-            logic.guardar(logic.DESPENSA, self.despensa)
+            self.guardar_despensa(self.despensa)
             self.refrescar_sugerencias()
         self.tabla.blockSignals(True)
         celda.setText(logic.escribir_cantidad(ingrediente))
@@ -511,7 +514,7 @@ class Ventana(QMainWindow):
         numero = self.tabla.currentRow()
         if numero >= 0:
             del self.despensa[numero]
-            logic.guardar(logic.DESPENSA, self.despensa)
+            self.guardar_despensa(self.despensa)
             self.refrescar_despensa()
 
     # --- Pestaña ¿Qué cocino? ---
@@ -530,7 +533,7 @@ class Ventana(QMainWindow):
         for receta in posibles:
             html += self.ficha(self.titulo_ficha(receta)) + HUECO
         if not posibles:
-            html += "<p class='suave'>No recipes match what is in the pantry.</p>"
+            html += "<p class='suave'>No recipes match your groceries.</p>"
         html += HUECO + "<p class='titulo'>Almost ready</p>" + HUECO
         for receta, faltan in casi:
             html += self.ficha(
@@ -545,26 +548,3 @@ class Ventana(QMainWindow):
         self.sugerencias.setHtml(html)
         # Recetas o despensa han cambiado: actualizar también el autocompletado.
         self.nuevo.completer().model().setStringList(self.conocidos())
-
-
-def aplicar_estilo(app):
-    app.setStyle("Fusion")  # mismo aspecto en cualquier escritorio
-    app.styleHints().setColorScheme(Qt.ColorScheme.Light)
-    app.setStyleSheet(estilo.WIDGETS)
-
-
-def main():
-    app = QApplication(sys.argv)
-    aplicar_estilo(app)
-    try:
-        ventana = Ventana(logic.cargar_recetas(), logic.cargar_despensa())
-    except ValueError as error:
-        # Salir sin tocar el archivo, para poder corregirlo a mano.
-        QMessageBox.critical(None, "Data error", str(error))
-        return 1
-    ventana.show()
-    return app.exec()
-
-
-if __name__ == "__main__":
-    sys.exit(main())

@@ -1,6 +1,4 @@
-import tempfile
 import unittest
-from pathlib import Path
 
 import logic
 
@@ -154,38 +152,6 @@ class TestCocinar(unittest.TestCase):
     def test_sin_restos_de_coma_flotante(self):
         nueva, _, _ = self.cocinar([("leche", 0.1, "l")], [("leche", 0.3, "l")])
         self.assertEqual(nueva[0]["cantidad"], 0.2)
-
-
-class TestArchivos(unittest.TestCase):
-    def setUp(self):
-        carpeta = tempfile.TemporaryDirectory()
-        self.addCleanup(carpeta.cleanup)
-        self.ruta = Path(carpeta.name) / "data" / "datos.json"
-
-    def test_crea_si_no_existe(self):
-        self.assertEqual(logic.cargar(self.ruta), [])
-        self.assertTrue(self.ruta.exists())
-
-    def test_guardar_y_cargar(self):
-        datos = [receta(("orégano", 0.5, "cucharadita"))]
-        logic.guardar(self.ruta, datos)
-        self.assertEqual(logic.cargar_recetas(self.ruta), datos)
-        self.assertIn("orégano", self.ruta.read_text(encoding="utf-8"))
-
-    def test_despensa_con_nombres_sueltos(self):
-        logic.guardar(self.ruta, ["arroz", {"nombre": "leche", "cantidad": 1, "unidad": "l"}])
-        self.assertEqual(
-            logic.cargar_despensa(self.ruta), despensa("arroz", ("leche", 1, "l"))
-        )
-
-    def test_avisa_de_errores_sin_tocar_el_archivo(self):
-        logic.cargar(self.ruta)
-        for texto in ("[mal", "{}", '[{"nombre": "X"}]'):
-            with self.subTest(texto):
-                self.ruta.write_text(texto, encoding="utf-8")
-                with self.assertRaises(ValueError):
-                    logic.cargar_recetas(self.ruta)
-                self.assertEqual(self.ruta.read_text(encoding="utf-8"), texto)
 
 
 if __name__ == "__main__":

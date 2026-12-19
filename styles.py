@@ -1,4 +1,6 @@
-"""Aspecto de la app: colores, estilos de los widgets y del texto de las recetas."""
+"""Estética de la app: colores y estilos, como una hoja CSS."""
+
+from PySide6.QtCore import Qt
 
 TEXTO = "#22291f"
 SUAVE = "#66705f"
@@ -82,3 +84,9 @@ td {{ padding: 5px 0; }}
 .ficha {{ background-color: {FONDO}; }}
 .ficha td {{ padding: 12px 16px; }}
 """
+
+
+def aplicar(app):
+    app.setStyle("Fusion")  # mismo aspecto en cualquier escritorio
+    app.styleHints().setColorScheme(Qt.ColorScheme.Light)
+    app.setStyleSheet(WIDGETS)
