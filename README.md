@@ -1,15 +1,15 @@
 # cooking-log
 
-Aplicación de escritorio para guardar recetas y los ingredientes que hay en casa.
+A desktop app for keeping recipes and the ingredients you have at home.
 
-## Instalar
+## Install
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-## Ejecutar
+## Run
 
 ```bash
 .venv/bin/python app.py
@@ -21,29 +21,35 @@ python3 -m venv .venv
 .venv/bin/python -m unittest
 ```
 
-## Datos
+## Data
 
-Están en `data/recetas.json` y `data/despensa.json`. Se pueden editar a mano,
-con la app cerrada. Si falta alguno, se crea vacío al arrancar.
+Stored in `data/recetas.json` (recipes) and `data/despensa.json` (pantry). You can
+edit them by hand while the app is closed. If either is missing, it is created
+empty on startup.
 
-- Una receta es una lista de pasos (textos) y una lista de ingredientes.
-- Cada ingrediente aparece una sola vez, con cantidad opcional. En el JSON,
-  `cantidad` es un número con punto decimal (`0.25`), o `null` si no se mide:
+The keys are in Spanish: `nombre` (name), `raciones_base` (base servings),
+`ingredientes` (ingredients), `cantidad` (quantity), `unidad` (unit),
+`pasos` (steps) and `notas` (notes).
+
+- A recipe is a list of steps (text) and a list of ingredients.
+- Each ingredient appears only once, with an optional quantity. In the JSON,
+  `cantidad` is a number (`0.25`), or `null` if it is not measured:
   `{"nombre": "aceite de oliva", "cantidad": null, "unidad": ""}`.
-- Los nombres se estandarizan al guardar desde la app: minúsculas, sin paréntesis
-  y con la forma ya usada en otras recetas o en la despensa. Al comparar no
-  importan las tildes ni el plural («tomate cherry» es «tomates cherry»).
-- La despensa es una lista de ingredientes con el mismo formato. También vale
-  poner solo el nombre (`"arroz"`) si no importa la cantidad.
-- «¿Qué cocino?» compara las cantidades para las raciones originales de la receta
-  y convierte entre g/kg y ml/cl/l. Si falta alguna cantidad o las unidades no se
-  pueden comparar («1 paquete» y «150 g»), basta con tener el ingrediente.
-- «Cocinado» resta de la despensa lo usado para las raciones elegidas, tras
-  enseñar un resumen. Lo que se acaba desaparece de la lista; lo que no tiene
-  cantidad o no se puede comparar se queda igual.
-- Los básicos siempre disponibles (`BASICOS`) y cuántos ingredientes pueden
-  faltar en «Casi puedo hacer» (`MAX_FALTAN`) se cambian en `logic.py`.
+- Names are standardized when saved from the app: lowercase, without parentheses,
+  and spelled as already used in other recipes or in the pantry. Accents and
+  plurals are ignored when comparing ("tomate cherry" is "tomates cherry").
+  Names are not translated: "arroz" and "rice" are different ingredients.
+- The pantry is a list of ingredients in the same format. A plain name (`"arroz"`)
+  also works if the quantity doesn't matter.
+- "What can I cook?" compares quantities for the recipe's original servings and
+  converts between g/kg and ml/cl/l. If a quantity is missing or the units can't
+  be compared ("1 packet" and "150 g"), having the ingredient is enough.
+- "Cooked" subtracts what was used for the selected servings from the pantry,
+  after showing a summary. Anything used up is removed from the list; anything
+  without a quantity or that can't be compared is left as it is.
+- The basics that are always available (`BASICOS`) and how many ingredients can be
+  missing under "Almost ready" (`MAX_FALTAN`) can be changed in `logic.py`.
 
-## Aspecto
+## Appearance
 
-Los colores y estilos están en `estilo.py`.
+Colors and styles are in `estilo.py`.

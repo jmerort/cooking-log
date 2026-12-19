@@ -32,12 +32,13 @@ class TestEscalado(unittest.TestCase):
     def test_escala_y_formatea(self):
         self.assertEqual(self.escalado(150, "g", 4), "300 g")
         self.assertEqual(self.escalado(150, "g", 1), "75 g")
-        self.assertEqual(self.escalado(0.25, "l", 3), "0,38 l")
+        self.assertEqual(self.escalado(0.25, "l", 3), "0.38 l")
         self.assertEqual(self.escalado(8, "", 3), "12")
 
     def test_singular_y_plural(self):
         self.assertEqual(self.escalado(2, "cucharadas", 1), "1 cucharada")
         self.assertEqual(self.escalado(1, "cucharada", 4), "2 cucharadas")
+        self.assertEqual(self.escalado(2, "tablespoons", 1), "1 tablespoon")
 
     def test_sin_cantidad_no_escala(self):
         self.assertEqual(self.escalado(None, "una pizca", 8), "una pizca")
@@ -50,10 +51,11 @@ class TestEscalado(unittest.TestCase):
     def test_leer_cantidad(self):
         self.assertEqual(logic.leer_cantidad(" 150 g "), (150, "g"))
         self.assertEqual(logic.leer_cantidad("0,25l"), (0.25, "l"))
+        self.assertEqual(logic.leer_cantidad("0.125 l"), (0.125, "l"))
         self.assertEqual(logic.leer_cantidad("8"), (8, ""))
         self.assertEqual(logic.leer_cantidad(""), (None, ""))
         self.assertEqual(logic.leer_cantidad("una pizca"), (None, "una pizca"))
-        for malo in ("-1 g", "0 g", "1/2", "l50 g"):
+        for malo in ("-1 g", "0 g", "1/2", "l50 g", "1,000 g"):
             with self.subTest(malo), self.assertRaises(ValueError):
                 logic.leer_cantidad(malo)
 
@@ -78,7 +80,7 @@ class TestComparacion(unittest.TestCase):
         self.assertEqual(logic.estandarizar("Atún (lata)", conocidos), "atún")
 
     def test_basicos_siempre_disponibles(self):
-        r = receta(("Agua", 1, "l"), ("sal gruesa", 1, ""), ("Pimienta negra", None, ""))
+        r = receta(("Agua", 1, "l"), ("sal gruesa", 1, ""), ("Pimienta negra", None, ""), ("Salt", None, ""))
         self.assertEqual(logic.faltantes(r, []), [])
 
     def test_faltantes_sin_repetir(self):
@@ -94,8 +96,9 @@ class TestComparacion(unittest.TestCase):
         for hay, unidad, faltan in (
             (150, "g", []),
             (1, "kg", []),
-            (0.1, "kg", ["arroz (hay 0,1 kg de 150 g)"]),
-            (100, "gramos", ["arroz (hay 100 gramos de 150 g)"]),
+            (1, "kilogram", []),
+            (0.1, "kg", ["arroz (have 0.1 kg of 150 g)"]),
+            (100, "gramos", ["arroz (have 100 gramos of 150 g)"]),
             (None, "", []),  # no sé cuánto hay: se da por bueno
             (1, "paquete", []),  # unidades que no se pueden comparar
         ):

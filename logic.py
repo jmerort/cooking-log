@@ -10,8 +10,11 @@ DATOS = Path(__file__).parent / "data"
 RECETAS = DATOS / "recetas.json"
 DESPENSA = DATOS / "despensa.json"
 
-# Siempre disponibles.
-BASICOS = ["agua", "sal", "sal gruesa", "pimienta", "pimienta negra"]
+# Siempre disponibles (las recetas pueden estar en español o en inglés).
+BASICOS = [
+    "agua", "sal", "sal gruesa", "pimienta", "pimienta negra",
+    "water", "salt", "coarse salt", "pepper", "black pepper",
+]
 
 # Una receta "casi" se puede hacer si faltan como mucho estos ingredientes.
 MAX_FALTAN = 2
@@ -21,14 +24,20 @@ SINGULARES = {
     "cucharaditas": "cucharadita",
     "trozos": "trozo",
     "unidades": "unidad",
+    "tablespoons": "tablespoon",
+    "teaspoons": "teaspoon",
+    "pieces": "piece",
+    "units": "unit",
 }
 # Unidades que se pueden comparar entre sí: (unidad común, equivalencia).
+# Las claves están normalizadas: "litr" es "litre" o "litres".
 EQUIVALENCIAS = {
-    "g": ("g", 1), "gr": ("g", 1), "gramo": ("g", 1),
-    "kg": ("g", 1000), "kilo": ("g", 1000),
+    "g": ("g", 1), "gr": ("g", 1), "gramo": ("g", 1), "gram": ("g", 1),
+    "kg": ("g", 1000), "kilo": ("g", 1000), "kilogram": ("g", 1000),
     "ml": ("ml", 1), "cl": ("ml", 10),
     "l": ("ml", 1000), "litro": ("ml", 1000),
-    "unidad": ("", 1),
+    "liter": ("ml", 1000), "litr": ("ml", 1000),
+    "unidad": ("", 1), "unit": ("", 1),
 }
 PLURALES = {singular: plural for plural, singular in SINGULARES.items()}
 
@@ -42,9 +51,9 @@ def cargar(ruta):
     try:
         datos = json.loads(ruta.read_text(encoding="utf-8"))
     except ValueError as error:
-        raise ValueError(f"{ruta.name} no es un JSON válido: {error}") from error
+        raise ValueError(f"{ruta.name} is not valid JSON: {error}") from error
     if not isinstance(datos, list):
-        raise ValueError(f"{ruta.name} debe contener una lista.")
+        raise ValueError(f"{ruta.name} must contain a list.")
     return datos
 
 
@@ -62,7 +71,7 @@ def cargar_recetas(ruta=RECETAS):
     for numero, receta in enumerate(recetas, 1):
         error = error_en_receta(receta)
         if error:
-            raise ValueError(f"{ruta.name}, receta {numero}: {error}")
+            raise ValueError(f"{ruta.name}, recipe {numero}: {error}")
     return recetas
 
 
@@ -78,8 +87,8 @@ def cargar_despensa(ruta=DESPENSA):
 
 
 FORMATO_INGREDIENTE = (
-    "cada ingrediente necesita «nombre», «unidad» (textos) "
-    "y «cantidad» (número con punto decimal, o null)."
+    "each ingredient needs “nombre” and “unidad” (text) "
+    "and “cantidad” (a number, or null)."
 )
 
 
@@ -95,20 +104,20 @@ def es_ingrediente(dato):
 def error_en_receta(receta):
     """Describe el primer error de una receta (editada a mano), o None."""
     if not isinstance(receta, dict):
-        return "debe ser un objeto {...}."
+        return "must be an object {...}."
     if not isinstance(receta.get("nombre"), str):
-        return "falta «nombre»."
+        return "“nombre” is missing."
     raciones = receta.get("raciones_base")
     if type(raciones) is not int or not 1 <= raciones <= 8:
-        return "«raciones_base» debe ser un entero de 1 a 8."
+        return "“raciones_base” must be a whole number from 1 to 8."
     if not isinstance(receta.get("notas"), str):
-        return "«notas» debe ser un texto."
+        return "“notas” must be text."
     pasos = receta.get("pasos")
     if not isinstance(pasos, list) or not all(isinstance(p, str) for p in pasos):
-        return "«pasos» debe ser una lista de textos."
+        return "“pasos” must be a list of texts."
     ingredientes = receta.get("ingredientes")
     if not isinstance(ingredientes, list):
-        return "«ingredientes» debe ser una lista."
+        return "“ingredientes” must be a list."
     if not all(map(es_ingrediente, ingredientes)):
         return FORMATO_INGREDIENTE
     return None
@@ -121,10 +130,11 @@ def leer_cantidad(texto):
     texto = " ".join(texto.split())
     if not re.search(r"\d", texto):
         return None, texto
-    partes = re.fullmatch(r"(\d+(?:[.,]\d+)?) ?([^\W\d].*)?", texto)
+    # Vale la coma decimal (0,5), pero no "1,000": podría ser mil o uno.
+    partes = re.fullmatch(r"(\d+(?:\.\d+|,\d{1,2})?) ?([^\W\d].*)?", texto)
     cantidad = float(partes[1].replace(",", ".")) if partes else 0
     if cantidad == 0:
-        raise ValueError(f"Cantidad no válida: {texto}")
+        raise ValueError(f"Invalid quantity: {texto}")
     if cantidad.is_integer():
         cantidad = int(cantidad)
     return cantidad, partes[2] or ""
@@ -134,13 +144,12 @@ def escribir_cantidad(ingrediente):
     """Lo contrario de leer_cantidad, sin redondear: texto para editar."""
     if ingrediente["cantidad"] is None:
         return ingrediente["unidad"]
-    numero = str(ingrediente["cantidad"]).replace(".", ",")
-    return f"{numero} {ingrediente['unidad']}".strip()
+    return f"{ingrediente['cantidad']} {ingrediente['unidad']}".strip()
 
 
 def formatear_cantidad(cantidad):
-    """Máximo dos decimales, sin ceros sobrantes y con coma: 0,25 / 1,5 / 300."""
-    return f"{cantidad:.2f}".rstrip("0").rstrip(".").replace(".", ",")
+    """Máximo dos decimales, sin ceros sobrantes: 0.25 / 1.5 / 300."""
+    return f"{cantidad:.2f}".rstrip("0").rstrip(".")
 
 
 def escalar(receta, raciones):
@@ -237,7 +246,7 @@ def faltantes(receta, despensa):
             faltan[clave] = nombre
         elif (sobrante(tengo[clave], ingrediente) or 0) < 0:
             hay, hace_falta = texto_cantidad(tengo[clave]), texto_cantidad(ingrediente)
-            faltan[clave] = f"{nombre} (hay {hay} de {hace_falta})"
+            faltan[clave] = f"{nombre} (have {hay} of {hace_falta})"
     return list(faltan.values())
 
 
