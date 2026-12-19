@@ -1,18 +1,18 @@
-"""Procesamiento de datos: cantidades, nombres y comparación con la despensa."""
+"""Data processing: quantities, names and comparison with the groceries."""
 
 import re
 import unicodedata
 
-# Siempre disponibles (las recetas pueden estar en español o en inglés).
-BASICOS = [
+# Always available (recipes can be in Spanish or English).
+BASICS = [
     "agua", "sal", "sal gruesa", "pimienta", "pimienta negra",
     "water", "salt", "coarse salt", "pepper", "black pepper",
 ]
 
-# Una receta "casi" se puede hacer si faltan como mucho estos ingredientes.
-MAX_FALTAN = 2
+# A recipe is "almost ready" if at most this many ingredients are missing.
+MAX_MISSING = 2
 
-SINGULARES = {
+SINGULARS = {
     "cucharadas": "cucharada",
     "cucharaditas": "cucharadita",
     "trozos": "trozo",
@@ -22,9 +22,9 @@ SINGULARES = {
     "pieces": "piece",
     "units": "unit",
 }
-# Unidades que se pueden comparar entre sí: (unidad común, equivalencia).
-# Las claves están normalizadas: "litr" es "litre" o "litres".
-EQUIVALENCIAS = {
+# Units that can be compared with each other: (common unit, factor).
+# Keys are normalized: "litr" is "litre" or "litres".
+CONVERSIONS = {
     "g": ("g", 1), "gr": ("g", 1), "gramo": ("g", 1), "gram": ("g", 1),
     "kg": ("g", 1000), "kilo": ("g", 1000), "kilogram": ("g", 1000),
     "ml": ("ml", 1), "cl": ("ml", 10),
@@ -32,169 +32,170 @@ EQUIVALENCIAS = {
     "liter": ("ml", 1000), "litr": ("ml", 1000),
     "unidad": ("", 1), "unit": ("", 1),
 }
-PLURALES = {singular: plural for plural, singular in SINGULARES.items()}
+PLURALS = {singular: plural for plural, singular in SINGULARS.items()}
 
 
-# --- Cantidades ---
+# --- Quantities ---
 
-def leer_cantidad(texto):
-    """Separa "150 g" en (150, "g"). Sin número no se escala: (None, "una pizca")."""
-    texto = " ".join(texto.split())
-    if not re.search(r"\d", texto):
-        return None, texto
-    # Vale la coma decimal (0,5), pero no "1,000": podría ser mil o uno.
-    partes = re.fullmatch(r"(\d+(?:\.\d+|,\d{1,2})?) ?([^\W\d].*)?", texto)
-    cantidad = float(partes[1].replace(",", ".")) if partes else 0
-    if cantidad == 0:
-        raise ValueError(f"Invalid quantity: {texto}")
-    if cantidad.is_integer():
-        cantidad = int(cantidad)
-    return cantidad, partes[2] or ""
-
-
-def escribir_cantidad(ingrediente):
-    """Lo contrario de leer_cantidad, sin redondear: texto para editar."""
-    if ingrediente["cantidad"] is None:
-        return ingrediente["unidad"]
-    return f"{ingrediente['cantidad']} {ingrediente['unidad']}".strip()
+def parse_quantity(text):
+    """Split "150 g" into (150, "g"). Without a number: (None, "a pinch")."""
+    text = " ".join(text.split())
+    if not re.search(r"\d", text):
+        return None, text
+    # A decimal comma is fine (0,5), but not "1,000": a thousand or one?
+    match = re.fullmatch(r"(\d+(?:\.\d+|,\d{1,2})?) ?([^\W\d].*)?", text)
+    quantity = float(match[1].replace(",", ".")) if match else 0
+    if quantity == 0:
+        raise ValueError(f"Invalid quantity: {text}")
+    if quantity.is_integer():
+        quantity = int(quantity)
+    return quantity, match[2] or ""
 
 
-def formatear_cantidad(cantidad):
-    """Máximo dos decimales, sin ceros sobrantes: 0.25 / 1.5 / 300."""
-    return f"{cantidad:.2f}".rstrip("0").rstrip(".")
+def editable_quantity(ingredient):
+    """The opposite of parse_quantity, without rounding: text to edit."""
+    if ingredient["quantity"] is None:
+        return ingredient["unit"]
+    return f"{ingredient['quantity']} {ingredient['unit']}".strip()
 
 
-def escalar(receta, raciones):
-    """Devuelve los ingredientes para esas raciones, sin tocar la receta."""
-    factor = raciones / receta["raciones_base"]
+def format_number(quantity):
+    """At most two decimals, without trailing zeros: 0.25 / 1.5 / 300."""
+    return f"{quantity:.2f}".rstrip("0").rstrip(".")
+
+
+def scale(recipe, servings):
+    """Return the ingredients for those servings, without changing the recipe."""
+    factor = servings / recipe["base_servings"]
     return [
-        {**i, "cantidad": None if i["cantidad"] is None else i["cantidad"] * factor}
-        for i in receta["ingredientes"]
+        {**i, "quantity": None if i["quantity"] is None else i["quantity"] * factor}
+        for i in recipe["ingredients"]
     ]
 
 
-def texto_cantidad(ingrediente):
-    """Cantidad y unidad listas para mostrar: "1 cucharada", "una pizca"."""
-    cantidad, unidad = ingrediente["cantidad"], ingrediente["unidad"]
-    if cantidad is None:
-        return unidad
-    formas = SINGULARES if cantidad <= 1 else PLURALES
-    return f"{formatear_cantidad(cantidad)} {formas.get(unidad, unidad)}".strip()
+def format_quantity(ingredient):
+    """Quantity and unit ready to display: "1 tablespoon", "a pinch"."""
+    quantity, unit = ingredient["quantity"], ingredient["unit"]
+    if quantity is None:
+        return unit
+    forms = SINGULARS if quantity <= 1 else PLURALS
+    return f"{format_number(quantity)} {forms.get(unit, unit)}".strip()
 
 
-# --- Nombres de ingredientes ---
+# --- Ingredient names ---
 
-def limpiar(nombre):
-    """Minúsculas, sin espacios sobrantes ni aclaraciones entre paréntesis."""
-    return " ".join(re.sub(r"\([^)]*\)", " ", nombre.lower()).split())
-
-
-def normalizar(nombre):
-    """Clave para comparar: además, sin tildes y sin distinguir plurales."""
-    nombre = unicodedata.normalize("NFD", limpiar(nombre))
-    nombre = "".join(c for c in nombre if not unicodedata.combining(c))
-    return " ".join(_sin_plural(palabra) for palabra in nombre.split())
+def clean(name):
+    """Lowercase, without extra spaces or notes in parentheses."""
+    return " ".join(re.sub(r"\([^)]*\)", " ", name.lower()).split())
 
 
-def _sin_plural(palabra):
-    # Quita "s" y luego "e", también en singular: tomate y tomates -> tomat.
-    # El resultado no es una palabra real, solo tiene que coincidir.
-    for final in "se":
-        if len(palabra) > 3:
-            palabra = palabra.removesuffix(final)
-    return palabra
+def normalize(name):
+    """Key for comparing: also ignores accents and plurals."""
+    name = unicodedata.normalize("NFD", clean(name))
+    name = "".join(c for c in name if not unicodedata.combining(c))
+    return " ".join(_strip_plural(word) for word in name.split())
 
 
-def catalogo(recetas, despensa):
-    """Nombres de ingredientes ya usados, uno por ingrediente, ordenados."""
-    nombres = {}
-    usados = [i for r in recetas for i in r["ingredientes"]]
-    for nombre in (i["nombre"] for i in usados + despensa):
-        nombres.setdefault(normalizar(nombre), limpiar(nombre))
-    return sorted(nombres.values(), key=normalizar)
+def _strip_plural(word):
+    # Remove "s" and then "e", in singulars too: tomate and tomates -> tomat.
+    # The result is not a real word, it only has to match.
+    for suffix in "se":
+        if len(word) > 3:
+            word = word.removesuffix(suffix)
+    return word
 
 
-def estandarizar(nombre, conocidos):
-    """Devuelve el nombre ya usado para ese ingrediente o, si es nuevo, limpio."""
-    clave = normalizar(nombre)
-    for conocido in conocidos:
-        if normalizar(conocido) == clave:
-            return conocido
-    return limpiar(nombre)
+def ingredient_names(recipes, groceries):
+    """Ingredient names already in use, one per ingredient, sorted."""
+    names = {}
+    used = [i for r in recipes for i in r["ingredients"]]
+    for name in (i["name"] for i in used + groceries):
+        names.setdefault(normalize(name), clean(name))
+    return sorted(names.values(), key=normalize)
 
 
-# --- Despensa ---
+def standardize(name, known_names):
+    """Return the name already used for that ingredient or, if new, a clean one."""
+    key = normalize(name)
+    for known in known_names:
+        if normalize(known) == key:
+            return known
+    return clean(name)
 
-def medida(ingrediente):
-    """Cantidad en unidad común, para comparar: 1 kg -> (1000, "g")."""
-    unidad = normalizar(ingrediente["unidad"])
-    comun, factor = EQUIVALENCIAS.get(unidad, (unidad, 1))
-    return ingrediente["cantidad"] * factor, comun
+
+# --- Groceries ---
+
+def to_common_unit(ingredient):
+    """Quantity in a common unit, for comparing: 1 kg -> (1000, "g")."""
+    unit = normalize(ingredient["unit"])
+    common_unit, factor = CONVERSIONS.get(unit, (unit, 1))
+    return ingredient["quantity"] * factor, common_unit
 
 
-def sobrante(tengo, necesito):
-    """Lo que quedaría, en la unidad de la despensa; None si no se puede comparar."""
-    if tengo["cantidad"] is None or necesito["cantidad"] is None:
+def leftover(available, required):
+    """What would be left, in the available unit; None if not comparable."""
+    if available["quantity"] is None or required["quantity"] is None:
         return None
-    (hay, unidad), (hace_falta, otra) = medida(tengo), medida(necesito)
-    if unidad != otra:
+    have, unit = to_common_unit(available)
+    needed, other_unit = to_common_unit(required)
+    if unit != other_unit:
         return None
-    # Redondeo para que 0,3 - 0,1 no deje 0,19999999999999998.
-    queda = round((hay - hace_falta) * tengo["cantidad"] / hay, 4)
-    return int(queda) if queda == int(queda) else queda
+    # Rounded so that 0.3 - 0.1 doesn't leave 0.19999999999999998.
+    remaining = round((have - needed) * available["quantity"] / have, 4)
+    return int(remaining) if remaining == int(remaining) else remaining
 
 
-def faltantes(receta, despensa):
-    """Lo que falta para la receta (con sus raciones base), como textos."""
-    tengo = {normalizar(i["nombre"]): i for i in despensa}
-    basicos = {normalizar(nombre) for nombre in BASICOS}
-    faltan = {}
-    for ingrediente in receta["ingredientes"]:
-        clave = normalizar(ingrediente["nombre"])
-        nombre = limpiar(ingrediente["nombre"])
-        if clave in basicos:
+def missing_ingredients(recipe, groceries):
+    """What is missing for the recipe (at its base servings), as texts."""
+    available = {normalize(i["name"]): i for i in groceries}
+    basics = {normalize(name) for name in BASICS}
+    missing = {}
+    for ingredient in recipe["ingredients"]:
+        key = normalize(ingredient["name"])
+        name = clean(ingredient["name"])
+        if key in basics:
             continue
-        if clave not in tengo:
-            faltan[clave] = nombre
-        elif (sobrante(tengo[clave], ingrediente) or 0) < 0:
-            hay, hace_falta = texto_cantidad(tengo[clave]), texto_cantidad(ingrediente)
-            faltan[clave] = f"{nombre} (have {hay} of {hace_falta})"
-    return list(faltan.values())
+        if key not in available:
+            missing[key] = name
+        elif (leftover(available[key], ingredient) or 0) < 0:
+            have, needed = format_quantity(available[key]), format_quantity(ingredient)
+            missing[key] = f"{name} (have {have} of {needed})"
+    return list(missing.values())
 
 
-def que_cocino(recetas, despensa):
-    """Devuelve (recetas posibles, [(receta casi posible, faltantes)])."""
-    posibles, casi = [], []
-    for receta in recetas:
-        faltan = faltantes(receta, despensa)
-        if not faltan:
-            posibles.append(receta)
-        elif len(faltan) <= MAX_FALTAN:
-            casi.append((receta, faltan))
-    casi.sort(key=lambda par: len(par[1]))
-    return posibles, casi
+def what_can_i_cook(recipes, groceries):
+    """Return (ready recipes, [(almost ready recipe, missing ingredients)])."""
+    ready, almost = [], []
+    for recipe in recipes:
+        missing = missing_ingredients(recipe, groceries)
+        if not missing:
+            ready.append(recipe)
+        elif len(missing) <= MAX_MISSING:
+            almost.append((recipe, missing))
+    almost.sort(key=lambda pair: len(pair[1]))
+    return ready, almost
 
 
-def cocinar(receta, raciones, despensa):
-    """Resta lo gastado. Devuelve (despensa nueva, cambios, sin descontar).
+def cook(recipe, servings, groceries):
+    """Subtract what was used. Return (updated groceries, changes, not subtracted).
 
-    Los cambios son pares (antes, después), con None si se acaba. No modifica
-    la despensa original.
+    Changes are (before, after) pairs, with None if used up. The original
+    groceries are not modified.
     """
-    quedan = {normalizar(i["nombre"]): i for i in despensa}
-    basicos = {normalizar(nombre) for nombre in BASICOS}
-    cambios, sin_descontar = [], []
-    for ingrediente in escalar(receta, raciones):
-        clave = normalizar(ingrediente["nombre"])
-        antes = quedan.get(clave)
-        queda = sobrante(antes, ingrediente) if antes else None
-        if queda is None:
-            if clave not in basicos:
-                sin_descontar.append(limpiar(ingrediente["nombre"]))
-        elif queda > 0:
-            quedan[clave] = {**antes, "cantidad": queda}
-            cambios.append((antes, quedan[clave]))
+    stock = {normalize(i["name"]): i for i in groceries}
+    basics = {normalize(name) for name in BASICS}
+    changes, not_subtracted = [], []
+    for ingredient in scale(recipe, servings):
+        key = normalize(ingredient["name"])
+        before = stock.get(key)
+        remaining = leftover(before, ingredient) if before else None
+        if remaining is None:
+            if key not in basics:
+                not_subtracted.append(clean(ingredient["name"]))
+        elif remaining > 0:
+            stock[key] = {**before, "quantity": remaining}
+            changes.append((before, stock[key]))
         else:
-            del quedan[clave]
-            cambios.append((antes, None))
-    return list(quedan.values()), cambios, sin_descontar
+            del stock[key]
+            changes.append((before, None))
+    return list(stock.values()), changes, not_subtracted

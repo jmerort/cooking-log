@@ -1,62 +1,62 @@
 [
   {
-    "nombre": "aceite de oliva",
-    "cantidad": null,
-    "unidad": ""
+    "name": "aceite de oliva",
+    "quantity": null,
+    "unit": ""
   },
   {
-    "nombre": "arroz",
-    "cantidad": null,
-    "unidad": ""
+    "name": "arroz",
+    "quantity": null,
+    "unit": ""
   },
   {
-    "nombre": "cachopo",
-    "cantidad": 1,
-    "unidad": ""
+    "name": "cachopo",
+    "quantity": 1,
+    "unit": ""
   },
   {
-    "nombre": "huevos",
-    "cantidad": null,
-    "unidad": ""
+    "name": "huevos",
+    "quantity": null,
+    "unit": ""
   },
   {
-    "nombre": "macarrones",
-    "cantidad": null,
-    "unidad": ""
+    "name": "macarrones",
+    "quantity": null,
+    "unit": ""
   },
   {
-    "nombre": "morcilla",
-    "cantidad": 200,
-    "unidad": "g"
+    "name": "morcilla",
+    "quantity": 200,
+    "unit": "g"
   },
   {
-    "nombre": "pimienta negra",
-    "cantidad": null,
-    "unidad": ""
+    "name": "pimienta negra",
+    "quantity": null,
+    "unit": ""
   },
   {
-    "nombre": "queso rallado",
-    "cantidad": null,
-    "unidad": ""
+    "name": "queso rallado",
+    "quantity": null,
+    "unit": ""
   },
   {
-    "nombre": "sal",
-    "cantidad": null,
-    "unidad": ""
+    "name": "sal",
+    "quantity": null,
+    "unit": ""
   },
   {
-    "nombre": "salsa de soja",
-    "cantidad": null,
-    "unidad": ""
+    "name": "salsa de soja",
+    "quantity": null,
+    "unit": ""
   },
   {
-    "nombre": "tomates cherry",
-    "cantidad": null,
-    "unidad": ""
+    "name": "tomates cherry",
+    "quantity": null,
+    "unit": ""
   },
   {
-    "nombre": "tomate frito",
-    "cantidad": null,
-    "unidad": ""
+    "name": "tomate frito",
+    "quantity": null,
+    "unit": ""
   }
 ]

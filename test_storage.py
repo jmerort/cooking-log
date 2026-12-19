@@ -5,42 +5,42 @@ from pathlib import Path
 import storage
 
 
-class TestArchivos(unittest.TestCase):
+class TestFiles(unittest.TestCase):
     def setUp(self):
-        carpeta = tempfile.TemporaryDirectory()
-        self.addCleanup(carpeta.cleanup)
-        self.ruta = Path(carpeta.name) / "data" / "datos.json"
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "data" / "data.json"
 
-    def test_crea_si_no_existe(self):
-        self.assertEqual(storage.cargar(self.ruta), [])
-        self.assertTrue(self.ruta.exists())
+    def test_creates_missing_file(self):
+        self.assertEqual(storage.load(self.path), [])
+        self.assertTrue(self.path.exists())
 
-    def test_guardar_y_cargar(self):
-        oregano = {"nombre": "orégano", "cantidad": 0.5, "unidad": "cucharadita"}
-        datos = [{
-            "nombre": "Prueba", "raciones_base": 2, "ingredientes": [oregano],
-            "pasos": ["Mezclar"], "notas": "",
+    def test_save_and_load(self):
+        oregano = {"name": "orégano", "quantity": 0.5, "unit": "cucharadita"}
+        data = [{
+            "name": "Test", "base_servings": 2, "ingredients": [oregano],
+            "steps": ["Mix"], "notes": "",
         }]
-        storage.guardar_recetas(datos, self.ruta)
-        self.assertEqual(storage.cargar_recetas(self.ruta), datos)
-        self.assertIn("orégano", self.ruta.read_text(encoding="utf-8"))
+        storage.save_recipes(data, self.path)
+        self.assertEqual(storage.load_recipes(self.path), data)
+        self.assertIn("orégano", self.path.read_text(encoding="utf-8"))
 
-    def test_despensa_con_nombres_sueltos(self):
-        leche = {"nombre": "leche", "cantidad": 1, "unidad": "l"}
-        storage.guardar_despensa(["arroz", leche], self.ruta)
+    def test_groceries_with_plain_names(self):
+        milk = {"name": "milk", "quantity": 1, "unit": "l"}
+        storage.save_groceries(["rice", milk], self.path)
         self.assertEqual(
-            storage.cargar_despensa(self.ruta),
-            [{"nombre": "arroz", "cantidad": None, "unidad": ""}, leche],
+            storage.load_groceries(self.path),
+            [{"name": "rice", "quantity": None, "unit": ""}, milk],
         )
 
-    def test_avisa_de_errores_sin_tocar_el_archivo(self):
-        storage.cargar(self.ruta)
-        for texto in ("[mal", "{}", '[{"nombre": "X"}]'):
-            with self.subTest(texto):
-                self.ruta.write_text(texto, encoding="utf-8")
+    def test_reports_errors_without_touching_the_file(self):
+        storage.load(self.path)
+        for text in ("[mal", "{}", '[{"name": "X"}]'):
+            with self.subTest(text):
+                self.path.write_text(text, encoding="utf-8")
                 with self.assertRaises(ValueError):
-                    storage.cargar_recetas(self.ruta)
-                self.assertEqual(self.ruta.read_text(encoding="utf-8"), texto)
+                    storage.load_recipes(self.path)
+                self.assertEqual(self.path.read_text(encoding="utf-8"), text)
 
 
 if __name__ == "__main__":

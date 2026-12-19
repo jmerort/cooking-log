@@ -1,92 +1,92 @@
-"""Estética de la app: colores y estilos, como una hoja CSS."""
+"""Look of the app: colors and styles, like a CSS sheet."""
 
 from PySide6.QtCore import Qt
 
-TEXTO = "#22291f"
-SUAVE = "#66705f"
-FONDO = "#eff2ea"
-BORDE = "#d5dbcd"
-OLIVA = "#4d6b2c"
-OLIVA_OSCURO = "#3c5521"
-OLIVA_CLARO = "#e0e9d2"
-TOMATE = "#b5371f"
+TEXT = "#22291f"
+MUTED = "#66705f"
+BACKGROUND = "#eff2ea"
+BORDER = "#d5dbcd"
+OLIVE = "#4d6b2c"
+OLIVE_DARK = "#3c5521"
+OLIVE_LIGHT = "#e0e9d2"
+TOMATO = "#b5371f"
 
 WIDGETS = f"""
-QWidget {{ color: {TEXTO}; font-size: 11pt; }}
-QMainWindow, QDialog, QTabWidget > QWidget {{ background: {FONDO}; }}
+QWidget {{ color: {TEXT}; font-size: 11pt; }}
+QMainWindow, QDialog, QTabWidget > QWidget {{ background: {BACKGROUND}; }}
 
-QTabWidget::pane {{ border: none; border-top: 1px solid {BORDE}; }}
+QTabWidget::pane {{ border: none; border-top: 1px solid {BORDER}; }}
 QTabBar::tab {{
-    padding: 12px 20px; color: {SUAVE};
+    padding: 12px 20px; color: {MUTED};
     border: none; border-bottom: 3px solid transparent;
 }}
-QTabBar::tab:hover {{ color: {TEXTO}; }}
-QTabBar::tab:selected {{ color: {OLIVA}; border-bottom-color: {OLIVA}; }}
+QTabBar::tab:hover {{ color: {TEXT}; }}
+QTabBar::tab:selected {{ color: {OLIVE}; border-bottom-color: {OLIVE}; }}
 
 QListWidget, QTextBrowser, QLineEdit, QPlainTextEdit, QTableWidget, QSpinBox {{
-    background: white; border: 1px solid {BORDE}; border-radius: 8px;
-    selection-background-color: {OLIVA_CLARO}; selection-color: {TEXTO};
+    background: white; border: 1px solid {BORDER}; border-radius: 8px;
+    selection-background-color: {OLIVE_LIGHT}; selection-color: {TEXT};
 }}
 QLineEdit, QPlainTextEdit, QSpinBox {{ padding: 7px; }}
 QLineEdit:focus, QPlainTextEdit:focus, QSpinBox:focus,
-QListWidget:focus, QTableWidget:focus {{ border-color: {OLIVA}; }}
+QListWidget:focus, QTableWidget:focus {{ border-color: {OLIVE}; }}
 
 QListWidget {{ padding: 6px; outline: none; }}
-QListWidget::item {{ padding: 10px; border-radius: 6px; color: {TEXTO}; }}
-QListWidget::item:hover {{ background: {FONDO}; }}
-QListWidget::item:selected {{ background: {OLIVA_CLARO}; }}
+QListWidget::item {{ padding: 10px; border-radius: 6px; color: {TEXT}; }}
+QListWidget::item:hover {{ background: {BACKGROUND}; }}
+QListWidget::item:selected {{ background: {OLIVE_LIGHT}; }}
 
-QTableWidget {{ gridline-color: {BORDE}; padding: 4px; }}
+QTableWidget {{ gridline-color: {BORDER}; padding: 4px; }}
 QTableWidget QLineEdit {{ border-radius: 0; padding: 2px; }}
-QTableWidget#despensa::item {{ padding-left: 8px; }}
-QTableWidget#despensa QHeaderView::section {{ padding-left: 11px; }}
+QTableWidget#groceries::item {{ padding-left: 8px; }}
+QTableWidget#groceries QHeaderView::section {{ padding-left: 11px; }}
 QHeaderView::section {{
-    background: white; color: {SUAVE}; padding: 7px 3px;
-    border: none; border-bottom: 1px solid {BORDE};
+    background: white; color: {MUTED}; padding: 7px 3px;
+    border: none; border-bottom: 1px solid {BORDER};
 }}
 
 QPushButton {{
-    background: white; border: 1px solid {BORDE}; border-radius: 8px;
+    background: white; border: 1px solid {BORDER}; border-radius: 8px;
     padding: 8px 16px;
 }}
-QPushButton:hover {{ background: {OLIVA_CLARO}; }}
-QPushButton:focus {{ border-color: {OLIVA}; }}
+QPushButton:hover {{ background: {OLIVE_LIGHT}; }}
+QPushButton:focus {{ border-color: {OLIVE}; }}
 QPushButton:disabled {{ color: #a3ab9c; }}
-QPushButton[tipo="principal"] {{ background: {OLIVA}; border-color: {OLIVA}; color: white; }}
-QPushButton[tipo="principal"]:hover, QPushButton[tipo="principal"]:focus {{
-    background: {OLIVA_OSCURO};
+QPushButton[kind="primary"] {{ background: {OLIVE}; border-color: {OLIVE}; color: white; }}
+QPushButton[kind="primary"]:hover, QPushButton[kind="primary"]:focus {{
+    background: {OLIVE_DARK};
 }}
-QPushButton[tipo="peligro"]:enabled {{ color: {TOMATE}; }}
-QPushButton[tipo="redondo"] {{ padding: 7px 0; min-width: 34px; max-width: 34px; }}
+QPushButton[kind="danger"]:enabled {{ color: {TOMATO}; }}
+QPushButton[kind="round"] {{ padding: 7px 0; min-width: 34px; max-width: 34px; }}
 
-QLabel[tipo="suave"] {{ color: {SUAVE}; }}
+QLabel[kind="muted"] {{ color: {MUTED}; }}
 QScrollBar:vertical {{ background: transparent; width: 12px; margin: 6px 3px; }}
-QScrollBar::handle:vertical {{ background: {BORDE}; border-radius: 3px; min-height: 30px; }}
-QScrollBar::handle:vertical:hover {{ background: {SUAVE}; }}
+QScrollBar::handle:vertical {{ background: {BORDER}; border-radius: 3px; min-height: 30px; }}
+QScrollBar::handle:vertical:hover {{ background: {MUTED}; }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
 QSplitter::handle {{ background: transparent; }}
 """
 
-# Qt solo admite una parte de CSS dentro de los textos.
-DOCUMENTO = f"""
+# Qt only supports part of CSS inside texts.
+DOCUMENT = f"""
 p {{ margin: 0; }}
-.titulo {{ font-size: 18pt; font-weight: 600; margin-bottom: 10px; }}
-.seccion {{ font-size: 12pt; font-weight: 600; color: {OLIVA}; margin: 20px 0 6px 0; }}
-.receta {{ font-size: 12pt; font-weight: 600; }}
-.hueco {{ font-size: 6pt; }}
+.title {{ font-size: 18pt; font-weight: 600; margin-bottom: 10px; }}
+.section {{ font-size: 12pt; font-weight: 600; color: {OLIVE}; margin: 20px 0 6px 0; }}
+.recipe {{ font-size: 12pt; font-weight: 600; }}
+.gap {{ font-size: 6pt; }}
 td {{ padding: 5px 0; }}
-.nombre {{ padding-right: 40px; }}
-.cantidad {{ font-weight: 600; }}
-.numero {{ font-weight: 600; color: {OLIVA}; padding-right: 14px; }}
-.suave {{ color: {SUAVE}; }}
-.falta {{ color: {TOMATE}; }}
-.ficha {{ background-color: {FONDO}; }}
-.ficha td {{ padding: 12px 16px; }}
+.name {{ padding-right: 40px; }}
+.quantity {{ font-weight: 600; }}
+.number {{ font-weight: 600; color: {OLIVE}; padding-right: 14px; }}
+.muted {{ color: {MUTED}; }}
+.missing {{ color: {TOMATO}; }}
+.card {{ background-color: {BACKGROUND}; }}
+.card td {{ padding: 12px 16px; }}
 """
 
 
-def aplicar(app):
-    app.setStyle("Fusion")  # mismo aspecto en cualquier escritorio
+def apply(app):
+    app.setStyle("Fusion")  # same look on every desktop
     app.styleHints().setColorScheme(Qt.ColorScheme.Light)
     app.setStyleSheet(WIDGETS)

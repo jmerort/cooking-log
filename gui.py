@@ -1,4 +1,4 @@
-"""Interfaz gráfica: ventana principal y formulario de recetas (PySide6)."""
+"""Graphical interface: main window and recipe form (PySide6)."""
 
 from html import escape
 
@@ -13,19 +13,19 @@ from PySide6.QtWidgets import (
 import logic
 import styles
 
-HUECO = "<p class='hueco'>&nbsp;</p>"  # separación entre fichas
+GAP = "<p class='gap'>&nbsp;</p>"  # space between cards
 
 
-def boton(texto, accion, tipo=""):
-    """Tipos con aspecto propio en styles.py: principal, peligro y redondo."""
-    b = QPushButton(texto)
-    b.setProperty("tipo", tipo)
-    b.setAutoDefault(False)  # que Intro no pulse botones al editar una celda
-    b.clicked.connect(lambda: accion())
+def make_button(text, action, kind=""):
+    """Kinds with their own look in styles.py: primary, danger and round."""
+    b = QPushButton(text)
+    b.setProperty("kind", kind)
+    b.setAutoDefault(False)  # so Enter doesn't press buttons while editing a cell
+    b.clicked.connect(lambda: action())
     return b
 
 
-def fila(*widgets):
+def row_layout(*widgets):
     layout = QHBoxLayout()
     for widget in widgets:
         layout.addWidget(widget)
@@ -33,518 +33,519 @@ def fila(*widgets):
     return layout
 
 
-def selector_raciones(valor=2):
-    selector = QSpinBox()
-    selector.setRange(1, 8)
-    selector.setValue(valor)
-    selector.setButtonSymbols(QSpinBox.NoButtons)
-    selector.setAlignment(Qt.AlignCenter)
-    selector.setFixedSize(48, 38)
-    return selector
+def servings_spin_box(value=2):
+    spin_box = QSpinBox()
+    spin_box.setRange(1, 8)
+    spin_box.setValue(value)
+    spin_box.setButtonSymbols(QSpinBox.NoButtons)
+    spin_box.setAlignment(Qt.AlignCenter)
+    spin_box.setFixedSize(48, 38)
+    return spin_box
 
 
-def con_botones(selector):
-    """Rodea el selector de raciones con botones − y +."""
-    grupo = QWidget()
-    layout = QHBoxLayout(grupo)
+def with_buttons(spin_box):
+    """Put − and + buttons around the servings box."""
+    group = QWidget()
+    layout = QHBoxLayout(group)
     layout.setContentsMargins(0, 0, 0, 0)
     layout.setSpacing(6)
-    menos = boton("−", selector.stepDown, "redondo")
-    mas = boton("+", selector.stepUp, "redondo")
-    menos.setAccessibleName("Fewer servings")
-    mas.setAccessibleName("More servings")
-    for widget in (menos, selector, mas):
+    minus = make_button("−", spin_box.stepDown, "round")
+    plus = make_button("+", spin_box.stepUp, "round")
+    minus.setAccessibleName("Fewer servings")
+    plus.setAccessibleName("More servings")
+    for widget in (minus, spin_box, plus):
         widget.setFixedHeight(38)
         layout.addWidget(widget)
     layout.addStretch()
-    return grupo
+    return group
 
 
-def visor():
-    """Cuadro de texto con el estilo de las recetas."""
-    texto = QTextBrowser()
-    texto.document().setDefaultStyleSheet(styles.DOCUMENTO)
-    texto.document().setDocumentMargin(24)
-    return texto
+def text_view():
+    """Read-only text box with the recipe styles."""
+    text = QTextBrowser()
+    text.document().setDefaultStyleSheet(styles.DOCUMENT)
+    text.document().setDocumentMargin(24)
+    return text
 
 
-def mayuscula(nombre):
-    return nombre[:1].upper() + nombre[1:]
+def capitalize_first(name):
+    return name[:1].upper() + name[1:]
 
 
-def autocompletar(campo, nombres):
-    """Sugiere ingredientes ya usados mientras se escribe."""
-    completador = QCompleter(campo)
-    completador.setModel(QStringListModel(nombres, completador))
-    completador.setCaseSensitivity(Qt.CaseInsensitive)
-    completador.setFilterMode(Qt.MatchContains)
-    campo.setCompleter(completador)
+def add_completer(field, names):
+    """Suggest ingredients already in use while typing."""
+    completer = QCompleter(field)
+    completer.setModel(QStringListModel(names, completer))
+    completer.setCaseSensitivity(Qt.CaseInsensitive)
+    completer.setFilterMode(Qt.MatchContains)
+    field.setCompleter(completer)
 
 
-def avisar_cantidad(padre, ingrediente):
+def warn_invalid_quantity(parent, ingredient):
     QMessageBox.warning(
-        padre, "Invalid quantity",
-        f"I can't read the quantity for “{ingrediente}”. Enter a number and, "
+        parent, "Invalid quantity",
+        f"I can't read the quantity for “{ingredient}”. Enter a number and, "
         "if needed, a unit (“150 g”, “0.5 l”, “8”), or leave it empty.",
     )
 
 
-class EditorIngrediente(QStyledItemDelegate):
-    """Celda de la tabla con autocompletado."""
+class IngredientDelegate(QStyledItemDelegate):
+    """Table cell with autocompletion."""
 
-    def __init__(self, padre, nombres):
-        super().__init__(padre)
-        self.nombres = nombres
+    def __init__(self, parent, names):
+        super().__init__(parent)
+        self.names = names
 
-    def createEditor(self, padre, opciones, indice):
-        campo = QLineEdit(padre)
-        autocompletar(campo, self.nombres)
-        return campo
+    def createEditor(self, parent, option, index):
+        field = QLineEdit(parent)
+        add_completer(field, self.names)
+        return field
 
 
-class DialogoReceta(QDialog):
-    """Formulario para añadir o editar; el resultado queda en self.receta."""
+class RecipeDialog(QDialog):
+    """Form to add or edit a recipe; the result is left in self.recipe."""
 
-    def __init__(self, padre, conocidos, receta=None):
-        super().__init__(padre)
-        self.setWindowTitle("Edit recipe" if receta else "Add recipe")
+    def __init__(self, parent, known_names, recipe=None):
+        super().__init__(parent)
+        self.setWindowTitle("Edit recipe" if recipe else "Add recipe")
         self.resize(680, 760)
-        self.receta = receta
-        self.conocidos = conocidos  # nombres de ingredientes ya usados
+        self.recipe = recipe
+        self.known_names = known_names  # ingredient names already in use
 
-        self.nombre = QLineEdit()
-        self.raciones = selector_raciones()
-        self.tabla = QTableWidget(0, 2)
-        self.tabla.setHorizontalHeaderLabels(["Ingredient", "Quantity (optional)"])
-        self.tabla.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
-        self.tabla.setColumnWidth(1, 180)
-        self.tabla.horizontalHeader().setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-        self.tabla.horizontalHeader().setHighlightSections(False)
-        self.tabla.setMinimumHeight(230)
-        self.tabla.verticalHeader().hide()
-        self.tabla.verticalHeader().setDefaultSectionSize(38)
-        self.tabla.setItemDelegateForColumn(0, EditorIngrediente(self, conocidos))
-        self.pasos = QPlainTextEdit()
-        self.pasos.setPlaceholderText("One step per line")
-        self.notas = QPlainTextEdit()
-        self.notas.setMaximumHeight(100)
+        self.name = QLineEdit()
+        self.servings = servings_spin_box()
+        self.table = QTableWidget(0, 2)
+        self.table.setHorizontalHeaderLabels(["Ingredient", "Quantity (optional)"])
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.table.setColumnWidth(1, 180)
+        self.table.horizontalHeader().setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        self.table.horizontalHeader().setHighlightSections(False)
+        self.table.setMinimumHeight(230)
+        self.table.verticalHeader().hide()
+        self.table.verticalHeader().setDefaultSectionSize(38)
+        self.table.setItemDelegateForColumn(0, IngredientDelegate(self, known_names))
+        self.steps = QPlainTextEdit()
+        self.steps.setPlaceholderText("One step per line")
+        self.notes = QPlainTextEdit()
+        self.notes.setMaximumHeight(100)
 
-        ingredientes = QVBoxLayout()
-        ingredientes.addWidget(self.tabla)
-        ingredientes.addLayout(fila(
-            boton("Add ingredient", self.nueva_fila),
-            boton("Remove ingredient", self.quitar_fila),
+        ingredients = QVBoxLayout()
+        ingredients.addWidget(self.table)
+        ingredients.addLayout(row_layout(
+            make_button("Add ingredient", self.add_ingredient_row),
+            make_button("Remove ingredient", self.remove_ingredient_row),
         ))
-        formulario = QFormLayout(self)
-        formulario.setContentsMargins(24, 24, 24, 24)
-        formulario.setSpacing(14)
-        formulario.addRow("Name", self.nombre)
-        formulario.addRow("Servings", con_botones(self.raciones))
-        formulario.addRow("Ingredients", ingredientes)
-        formulario.addRow("Steps", self.pasos)
-        formulario.addRow("Notes", self.notas)
-        formulario.addRow(fila(
-            boton("Save", self.guardar, "principal"), boton("Cancel", self.reject)
+        form = QFormLayout(self)
+        form.setContentsMargins(24, 24, 24, 24)
+        form.setSpacing(14)
+        form.addRow("Name", self.name)
+        form.addRow("Servings", with_buttons(self.servings))
+        form.addRow("Ingredients", ingredients)
+        form.addRow("Steps", self.steps)
+        form.addRow("Notes", self.notes)
+        form.addRow(row_layout(
+            make_button("Save", self.save, "primary"), make_button("Cancel", self.reject)
         ))
 
-        if receta:
-            self.nombre.setText(receta["nombre"])
-            self.raciones.setValue(receta["raciones_base"])
-            for i in receta["ingredientes"]:
-                self.agregar_fila(i["nombre"], logic.escribir_cantidad(i))
-            self.pasos.setPlainText("\n".join(receta["pasos"]))
-            self.notas.setPlainText(receta["notas"])
+        if recipe:
+            self.name.setText(recipe["name"])
+            self.servings.setValue(recipe["base_servings"])
+            for i in recipe["ingredients"]:
+                self.append_row(i["name"], logic.editable_quantity(i))
+            self.steps.setPlainText("\n".join(recipe["steps"]))
+            self.notes.setPlainText(recipe["notes"])
         else:
-            self.agregar_fila()
+            self.append_row()
 
-    def agregar_fila(self, *textos):
-        numero = self.tabla.rowCount()
-        self.tabla.insertRow(numero)
-        for columna, texto in enumerate(textos or ("", "")):
-            self.tabla.setItem(numero, columna, QTableWidgetItem(texto))
+    def append_row(self, *texts):
+        number = self.table.rowCount()
+        self.table.insertRow(number)
+        for column, text in enumerate(texts or ("", "")):
+            self.table.setItem(number, column, QTableWidgetItem(text))
 
-    def nueva_fila(self):
-        self.agregar_fila()
-        self.tabla.setCurrentCell(self.tabla.rowCount() - 1, 0)
-        self.tabla.editItem(self.tabla.currentItem())
+    def add_ingredient_row(self):
+        self.append_row()
+        self.table.setCurrentCell(self.table.rowCount() - 1, 0)
+        self.table.editItem(self.table.currentItem())
 
-    def quitar_fila(self):
-        self.tabla.removeRow(self.tabla.currentRow())
+    def remove_ingredient_row(self):
+        self.table.removeRow(self.table.currentRow())
 
-    def guardar(self):
-        nombre = self.nombre.text().strip()
-        if not nombre:
+    def save(self):
+        name = self.name.text().strip()
+        if not name:
             QMessageBox.warning(self, "Missing name", "Enter a name for the recipe.")
             return
-        ingredientes = []
-        claves = set()
-        for numero in range(self.tabla.rowCount()):
-            ingrediente, cantidad = (
-                self.tabla.item(numero, c).text().strip() for c in range(2)
+        ingredients = []
+        keys = set()
+        for number in range(self.table.rowCount()):
+            ingredient, quantity = (
+                self.table.item(number, c).text().strip() for c in range(2)
             )
-            if not (ingrediente or cantidad):
+            if not (ingredient or quantity):
                 continue
-            ingrediente = logic.estandarizar(ingrediente, self.conocidos)
-            if not ingrediente:
+            ingredient = logic.standardize(ingredient, self.known_names)
+            if not ingredient:
                 QMessageBox.warning(
                     self, "Missing ingredient",
-                    f"Row {numero + 1} has no ingredient name.",
+                    f"Row {number + 1} has no ingredient name.",
                 )
                 return
-            clave = logic.normalizar(ingrediente)
-            if clave in claves:
+            key = logic.normalize(ingredient)
+            if key in keys:
                 QMessageBox.warning(
                     self, "Repeated ingredient",
-                    f"“{ingrediente}” appears more than once. Put it in a single row "
+                    f"“{ingredient}” appears more than once. Put it in a single row "
                     "and explain in the steps how it is divided.",
                 )
                 return
-            claves.add(clave)
+            keys.add(key)
             try:
-                cantidad, unidad = logic.leer_cantidad(cantidad)
+                quantity, unit = logic.parse_quantity(quantity)
             except ValueError:
-                avisar_cantidad(self, ingrediente)
+                warn_invalid_quantity(self, ingredient)
                 return
-            ingredientes.append(
-                {"nombre": ingrediente, "cantidad": cantidad, "unidad": unidad}
+            ingredients.append(
+                {"name": ingredient, "quantity": quantity, "unit": unit}
             )
-        self.receta = {
-            "nombre": nombre,
-            "raciones_base": self.raciones.value(),
-            "ingredientes": ingredientes,
-            "pasos": [p.strip() for p in self.pasos.toPlainText().splitlines() if p.strip()],
-            "notas": self.notas.toPlainText().strip(),
+        self.recipe = {
+            "name": name,
+            "base_servings": self.servings.value(),
+            "ingredients": ingredients,
+            "steps": [p.strip() for p in self.steps.toPlainText().splitlines() if p.strip()],
+            "notes": self.notes.toPlainText().strip(),
         }
         self.accept()
 
 
-class Ventana(QMainWindow):
-    """Recibe los datos y las funciones con las que guardarlos."""
+class MainWindow(QMainWindow):
+    """Receives the data and the functions used to save it."""
 
-    def __init__(self, recetas, despensa, guardar_recetas, guardar_despensa):
+    def __init__(self, recipes, groceries, save_recipes, save_groceries):
         super().__init__()
-        self.guardar_recetas = guardar_recetas
-        self.guardar_despensa = guardar_despensa
-        self.recetas = recetas
-        self.despensa = despensa
+        self.save_recipes = save_recipes
+        self.save_groceries = save_groceries
+        self.recipes = recipes
+        self.groceries = groceries
         self.setWindowTitle("cooking-log")
         self.resize(1040, 720)
 
-        pestanas = QTabWidget()
-        pestanas.addTab(self.crear_recetas(), "Recipes")
-        pestanas.addTab(self.crear_despensa(), "Groceries")
-        self.sugerencias = visor()
-        pagina = QWidget()
-        columna = QVBoxLayout(pagina)
-        columna.setContentsMargins(20, 20, 20, 20)
-        columna.addWidget(self.sugerencias)
-        pestanas.addTab(pagina, "What can I cook?")
-        self.setCentralWidget(pestanas)
+        tabs = QTabWidget()
+        tabs.addTab(self.create_recipes_tab(), "Recipes")
+        tabs.addTab(self.create_groceries_tab(), "Groceries")
+        self.suggestions = text_view()
+        page = QWidget()
+        column = QVBoxLayout(page)
+        column.setContentsMargins(20, 20, 20, 20)
+        column.addWidget(self.suggestions)
+        tabs.addTab(page, "What can I cook?")
+        self.setCentralWidget(tabs)
 
-        self.refrescar_recetas()
-        self.refrescar_despensa()
+        self.refresh_recipes()
+        self.refresh_groceries()
 
-    # --- Pestaña Recetas ---
+    # --- Recipes tab ---
 
-    def crear_recetas(self):
-        self.lista = QListWidget()
-        self.lista.setWordWrap(True)
-        self.lista.currentRowChanged.connect(self.cambiar_receta)
-        self.raciones = selector_raciones()
-        self.raciones.valueChanged.connect(self.mostrar_receta)
-        self.detalle = visor()
-        self.control_raciones = con_botones(self.raciones)
-        self.boton_cocinado = boton("Cooked", self.cocinar, "principal")
-        self.boton_cocinado.setToolTip("Subtract the ingredients used from your groceries")
-        self.boton_editar = boton("Edit", self.editar_receta)
-        self.boton_borrar = boton("Delete", self.borrar_receta, "peligro")
+    def create_recipes_tab(self):
+        self.recipe_list = QListWidget()
+        self.recipe_list.setWordWrap(True)
+        self.recipe_list.currentRowChanged.connect(self.recipe_selected)
+        self.servings = servings_spin_box()
+        self.servings.valueChanged.connect(self.show_recipe)
+        self.details = text_view()
+        self.servings_control = with_buttons(self.servings)
+        self.cooked_button = make_button("Cooked", self.cook, "primary")
+        self.cooked_button.setToolTip("Subtract the ingredients used from your groceries")
+        self.edit_button = make_button("Edit", self.edit_recipe)
+        self.delete_button = make_button("Delete", self.delete_recipe, "danger")
 
-        izquierda = QWidget()
-        columna = QVBoxLayout(izquierda)
-        columna.setContentsMargins(20, 20, 8, 20)
-        columna.setSpacing(12)
-        columna.addWidget(self.lista)
-        columna.addWidget(boton("Add recipe", self.anadir_receta, "principal"))
+        left = QWidget()
+        column = QVBoxLayout(left)
+        column.setContentsMargins(20, 20, 8, 20)
+        column.setSpacing(12)
+        column.addWidget(self.recipe_list)
+        column.addWidget(make_button("Add recipe", self.add_recipe, "primary"))
 
-        barra = fila(QLabel("Servings"), self.control_raciones)
-        barra.addWidget(self.boton_cocinado)
-        barra.addWidget(self.boton_editar)
-        barra.addWidget(self.boton_borrar)
-        derecha = QWidget()
-        columna = QVBoxLayout(derecha)
-        columna.setContentsMargins(8, 20, 20, 20)
-        columna.setSpacing(12)
-        columna.addLayout(barra)
-        columna.addWidget(self.detalle)
+        toolbar = row_layout(QLabel("Servings"), self.servings_control)
+        toolbar.addWidget(self.cooked_button)
+        toolbar.addWidget(self.edit_button)
+        toolbar.addWidget(self.delete_button)
+        right = QWidget()
+        column = QVBoxLayout(right)
+        column.setContentsMargins(8, 20, 20, 20)
+        column.setSpacing(12)
+        column.addLayout(toolbar)
+        column.addWidget(self.details)
 
-        divisor = QSplitter(Qt.Horizontal)
-        divisor.setChildrenCollapsible(False)
-        divisor.addWidget(izquierda)
-        divisor.addWidget(derecha)
-        divisor.setSizes([340, 700])
-        divisor.setStretchFactor(1, 1)
-        return divisor
+        splitter = QSplitter(Qt.Horizontal)
+        splitter.setChildrenCollapsible(False)
+        splitter.addWidget(left)
+        splitter.addWidget(right)
+        splitter.setSizes([340, 700])
+        splitter.setStretchFactor(1, 1)
+        return splitter
 
-    def refrescar_recetas(self, seleccion=0):
-        self.lista.clear()
-        self.lista.addItems([r["nombre"] for r in self.recetas])
-        self.lista.setCurrentRow(min(seleccion, len(self.recetas) - 1))
-        self.cambiar_receta()
-        self.refrescar_sugerencias()
+    def refresh_recipes(self, selection=0):
+        self.recipe_list.clear()
+        self.recipe_list.addItems([r["name"] for r in self.recipes])
+        self.recipe_list.setCurrentRow(min(selection, len(self.recipes) - 1))
+        self.recipe_selected()
+        self.refresh_suggestions()
 
-    def receta_actual(self):
-        numero = self.lista.currentRow()
-        return self.recetas[numero] if numero >= 0 else None
+    def current_recipe(self):
+        number = self.recipe_list.currentRow()
+        return self.recipes[number] if number >= 0 else None
 
-    def cambiar_receta(self):
-        """Al cambiar de receta se vuelve a sus raciones originales."""
-        receta = self.receta_actual()
+    def recipe_selected(self):
+        """Selecting a recipe goes back to its base servings."""
+        recipe = self.current_recipe()
         for widget in (
-            self.control_raciones, self.boton_cocinado, self.boton_editar, self.boton_borrar
+            self.servings_control, self.cooked_button, self.edit_button, self.delete_button
         ):
-            widget.setEnabled(receta is not None)
-        if receta:
-            self.raciones.setValue(receta["raciones_base"])
-        self.mostrar_receta()
+            widget.setEnabled(recipe is not None)
+        if recipe:
+            self.servings.setValue(recipe["base_servings"])
+        self.show_recipe()
 
-    def mostrar_receta(self):
-        receta = self.receta_actual()
-        if not receta:
-            self.detalle.setHtml(
-                "<p class='suave'>No recipes yet. Click “Add recipe” to create one.</p>"
+    def show_recipe(self):
+        recipe = self.current_recipe()
+        if not recipe:
+            self.details.setHtml(
+                "<p class='muted'>No recipes yet. Click “Add recipe” to create one.</p>"
             )
             return
-        html = f"<p class='titulo'>{escape(receta['nombre'])}</p>"
-        html += "<p class='seccion'>Ingredients</p><table>"
-        for i in logic.escalar(receta, self.raciones.value()):
+        html = f"<p class='title'>{escape(recipe['name'])}</p>"
+        html += "<p class='section'>Ingredients</p><table>"
+        for i in logic.scale(recipe, self.servings.value()):
             html += (
-                f"<tr><td class='nombre'>{escape(mayuscula(i['nombre']))}</td>"
-                f"<td class='cantidad'>{escape(logic.texto_cantidad(i))}</td></tr>"
+                f"<tr><td class='name'>{escape(capitalize_first(i['name']))}</td>"
+                f"<td class='quantity'>{escape(logic.format_quantity(i))}</td></tr>"
             )
-        html += "</table><p class='seccion'>Steps</p><table>"
-        for numero, paso in enumerate(receta["pasos"], 1):
-            html += f"<tr><td class='numero'>{numero}</td><td>{escape(paso)}</td></tr>"
+        html += "</table><p class='section'>Steps</p><table>"
+        for number, step in enumerate(recipe["steps"], 1):
+            html += f"<tr><td class='number'>{number}</td><td>{escape(step)}</td></tr>"
         html += "</table>"
-        if receta["notas"]:
-            notas = escape(receta["notas"]).replace("\n", "<br>")
-            html += "<p class='seccion'>Notes</p>" + self.ficha(notas)
-        self.detalle.setHtml(html)
+        if recipe["notes"]:
+            notes = escape(recipe["notes"]).replace("\n", "<br>")
+            html += "<p class='section'>Notes</p>" + self.card(notes)
+        self.details.setHtml(html)
 
     @staticmethod
-    def ficha(contenido):
-        """Recuadro con fondo de color."""
-        return f"<table class='ficha' width='100%'><tr><td>{contenido}</td></tr></table>"
+    def card(content):
+        """Box with a colored background."""
+        return f"<table class='card' width='100%'><tr><td>{content}</td></tr></table>"
 
-    def conocidos(self, editada=None):
-        """Nombres ya usados; sin contar la receta editada, para poder corregirla."""
-        otras = [r for r in self.recetas if r is not editada]
-        return logic.catalogo(otras, self.despensa)
+    def known_names(self, edited=None):
+        """Names already in use, except in the edited recipe, so it can be corrected."""
+        other_recipes = [r for r in self.recipes if r is not edited]
+        return logic.ingredient_names(other_recipes, self.groceries)
 
-    def recetas_cambiadas(self, seleccion):
-        self.guardar_recetas(self.recetas)
-        self.refrescar_recetas(seleccion)
+    def recipes_changed(self, selection):
+        self.save_recipes(self.recipes)
+        self.refresh_recipes(selection)
 
-    def anadir_receta(self):
-        dialogo = DialogoReceta(self, self.conocidos())
-        if dialogo.exec():
-            self.recetas.append(dialogo.receta)
-            self.recetas_cambiadas(len(self.recetas) - 1)
+    def add_recipe(self):
+        dialog = RecipeDialog(self, self.known_names())
+        if dialog.exec():
+            self.recipes.append(dialog.recipe)
+            self.recipes_changed(len(self.recipes) - 1)
 
-    def editar_receta(self):
-        numero = self.lista.currentRow()
-        receta = self.recetas[numero]
-        dialogo = DialogoReceta(self, self.conocidos(receta), receta)
-        if dialogo.exec():
-            self.recetas[numero] = dialogo.receta
-            self.recetas_cambiadas(numero)
+    def edit_recipe(self):
+        number = self.recipe_list.currentRow()
+        recipe = self.recipes[number]
+        dialog = RecipeDialog(self, self.known_names(recipe), recipe)
+        if dialog.exec():
+            self.recipes[number] = dialog.recipe
+            self.recipes_changed(number)
 
-    def borrar_receta(self):
-        numero = self.lista.currentRow()
-        nombre = self.recetas[numero]["nombre"]
-        respuesta = QMessageBox.question(self, "Delete recipe", f"Delete “{nombre}”?")
-        if respuesta == QMessageBox.StandardButton.Yes:
-            del self.recetas[numero]
-            self.recetas_cambiadas(numero)
+    def delete_recipe(self):
+        number = self.recipe_list.currentRow()
+        name = self.recipes[number]["name"]
+        answer = QMessageBox.question(self, "Delete recipe", f"Delete “{name}”?")
+        if answer == QMessageBox.StandardButton.Yes:
+            del self.recipes[number]
+            self.recipes_changed(number)
 
-    def cocinar(self):
-        """Enseña lo que se va a restar de la despensa y, si se acepta, lo resta."""
-        receta, raciones = self.receta_actual(), self.raciones.value()
-        despensa, cambios, sin_descontar = logic.cocinar(receta, raciones, self.despensa)
-        detalle = ""
-        if cambios:
-            detalle += "<p>To be subtracted from your groceries:</p><ul>"
-            for antes, despues in cambios:
-                queda = logic.texto_cantidad(despues) if despues else "used up"
-                linea = f"{mayuscula(antes['nombre'])}: {logic.texto_cantidad(antes)} → {queda}"
-                detalle += f"<li>{escape(linea)}</li>"
-            detalle += "</ul>"
+    def cook(self):
+        """Show what will be subtracted from the groceries and, if accepted, do it."""
+        recipe, servings = self.current_recipe(), self.servings.value()
+        groceries, changes, not_subtracted = logic.cook(recipe, servings, self.groceries)
+        details = ""
+        if changes:
+            details += "<p>To be subtracted from your groceries:</p><ul>"
+            for before, after in changes:
+                remaining = logic.format_quantity(after) if after else "used up"
+                name = capitalize_first(before["name"])
+                line = f"{name}: {logic.format_quantity(before)} → {remaining}"
+                details += f"<li>{escape(line)}</li>"
+            details += "</ul>"
         else:
-            detalle += "<p>There is nothing to subtract from your groceries.</p>"
-        if sin_descontar:
-            detalle += (
+            details += "<p>There is nothing to subtract from your groceries.</p>"
+        if not_subtracted:
+            details += (
                 "<p>Not subtracted (not in your groceries, no quantity, or a "
-                f"different unit): {escape(', '.join(sin_descontar))}.</p>"
+                f"different unit): {escape(', '.join(not_subtracted))}.</p>"
             )
-        racion = "serving" if raciones == 1 else "servings"
-        mensaje = QMessageBox(self)
-        mensaje.setWindowTitle("Cooked")
-        mensaje.setTextFormat(Qt.RichText)
-        mensaje.setText(f"<b>{escape(receta['nombre'])}</b>, {raciones} {racion}{detalle}")
-        if not cambios:
-            mensaje.exec()
+        serving_word = "serving" if servings == 1 else "servings"
+        message = QMessageBox(self)
+        message.setWindowTitle("Cooked")
+        message.setTextFormat(Qt.RichText)
+        message.setText(f"<b>{escape(recipe['name'])}</b>, {servings} {serving_word}{details}")
+        if not changes:
+            message.exec()
             return
-        descontar = mensaje.addButton("Subtract", QMessageBox.AcceptRole)
-        descontar.setProperty("tipo", "principal")
-        descontar.style().polish(descontar)  # aplicar el estilo a un botón ya creado
-        mensaje.addButton("Cancel", QMessageBox.RejectRole)
-        mensaje.exec()
-        if mensaje.clickedButton() is descontar:
-            self.despensa = despensa
-            self.guardar_despensa(self.despensa)
-            self.refrescar_despensa()
+        subtract_button = message.addButton("Subtract", QMessageBox.AcceptRole)
+        subtract_button.setProperty("kind", "primary")
+        subtract_button.style().polish(subtract_button)  # apply the style to an existing button
+        message.addButton("Cancel", QMessageBox.RejectRole)
+        message.exec()
+        if message.clickedButton() is subtract_button:
+            self.groceries = groceries
+            self.save_groceries(self.groceries)
+            self.refresh_groceries()
 
-    # --- Pestaña Despensa ---
+    # --- Groceries tab ---
 
-    def crear_despensa(self):
-        self.tabla = QTableWidget(0, 2)
-        self.tabla.setObjectName("despensa")
-        self.tabla.setHorizontalHeaderLabels(["Ingredient", "Quantity"])
-        cabecera = self.tabla.horizontalHeader()
-        cabecera.setSectionResizeMode(0, QHeaderView.Stretch)
-        cabecera.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-        cabecera.setHighlightSections(False)
-        self.tabla.setColumnWidth(1, 220)
-        self.tabla.verticalHeader().hide()
-        self.tabla.verticalHeader().setDefaultSectionSize(42)
-        self.tabla.setShowGrid(False)
-        self.tabla.setSelectionBehavior(QTableWidget.SelectRows)
-        self.tabla.setSelectionMode(QTableWidget.SingleSelection)
-        self.tabla.itemChanged.connect(self.cambiar_cantidad)
+    def create_groceries_tab(self):
+        self.table = QTableWidget(0, 2)
+        self.table.setObjectName("groceries")
+        self.table.setHorizontalHeaderLabels(["Ingredient", "Quantity"])
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.Stretch)
+        header.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        header.setHighlightSections(False)
+        self.table.setColumnWidth(1, 220)
+        self.table.verticalHeader().hide()
+        self.table.verticalHeader().setDefaultSectionSize(42)
+        self.table.setShowGrid(False)
+        self.table.setSelectionBehavior(QTableWidget.SelectRows)
+        self.table.setSelectionMode(QTableWidget.SingleSelection)
+        self.table.itemChanged.connect(self.quantity_edited)
 
-        self.nuevo = QLineEdit()
-        self.nuevo.setPlaceholderText("Enter an ingredient")
-        autocompletar(self.nuevo, [])
-        self.nueva_cantidad = QLineEdit()
-        self.nueva_cantidad.setPlaceholderText("Quantity (optional)")
-        self.nueva_cantidad.setFixedWidth(200)
-        # Intro pasa del nombre a la cantidad, y de ahí añade.
-        self.nuevo.returnPressed.connect(self.nueva_cantidad.setFocus)
-        self.nueva_cantidad.returnPressed.connect(self.anadir_ingrediente)
+        self.new_name = QLineEdit()
+        self.new_name.setPlaceholderText("Enter an ingredient")
+        add_completer(self.new_name, [])
+        self.new_quantity = QLineEdit()
+        self.new_quantity.setPlaceholderText("Quantity (optional)")
+        self.new_quantity.setFixedWidth(200)
+        # Enter goes from the name to the quantity, and from there it adds.
+        self.new_name.returnPressed.connect(self.new_quantity.setFocus)
+        self.new_quantity.returnPressed.connect(self.add_ingredient)
 
-        entrada = QHBoxLayout()
-        entrada.addWidget(self.nuevo)
-        entrada.addWidget(self.nueva_cantidad)
-        entrada.addWidget(boton("Add", self.anadir_ingrediente, "principal"))
-        pagina = QWidget()
-        columna = QVBoxLayout(pagina)
-        columna.setContentsMargins(20, 20, 20, 20)
-        columna.setSpacing(12)
-        columna.addLayout(entrada)
-        columna.addWidget(self.tabla)
-        pie = QHBoxLayout()
-        aviso = QLabel(
+        input_row = QHBoxLayout()
+        input_row.addWidget(self.new_name)
+        input_row.addWidget(self.new_quantity)
+        input_row.addWidget(make_button("Add", self.add_ingredient, "primary"))
+        page = QWidget()
+        column = QVBoxLayout(page)
+        column.setContentsMargins(20, 20, 20, 20)
+        column.setSpacing(12)
+        column.addLayout(input_row)
+        column.addWidget(self.table)
+        footer = QHBoxLayout()
+        hint = QLabel(
             "Double-click a quantity to change it. "
             "Water, salt and pepper are assumed to be available."
         )
-        aviso.setProperty("tipo", "suave")
-        pie.addWidget(aviso)
-        pie.addStretch()
-        pie.addWidget(boton("Remove selected", self.quitar_ingrediente))
-        columna.addLayout(pie)
-        return pagina
+        hint.setProperty("kind", "muted")
+        footer.addWidget(hint)
+        footer.addStretch()
+        footer.addWidget(make_button("Remove selected", self.remove_ingredient))
+        column.addLayout(footer)
+        return page
 
-    def refrescar_despensa(self):
-        self.despensa.sort(key=lambda i: logic.normalizar(i["nombre"]))
-        self.tabla.blockSignals(True)  # rellenar la tabla no es editarla
-        self.tabla.setRowCount(len(self.despensa))
-        for numero, ingrediente in enumerate(self.despensa):
-            nombre = QTableWidgetItem(mayuscula(ingrediente["nombre"]))
-            nombre.setFlags(nombre.flags() & ~Qt.ItemIsEditable)
-            self.tabla.setItem(numero, 0, nombre)
-            cantidad = QTableWidgetItem(logic.escribir_cantidad(ingrediente))
-            self.tabla.setItem(numero, 1, cantidad)
-        self.tabla.blockSignals(False)
-        self.refrescar_sugerencias()
+    def refresh_groceries(self):
+        self.groceries.sort(key=lambda i: logic.normalize(i["name"]))
+        self.table.blockSignals(True)  # filling the table is not editing it
+        self.table.setRowCount(len(self.groceries))
+        for number, ingredient in enumerate(self.groceries):
+            name = QTableWidgetItem(capitalize_first(ingredient["name"]))
+            name.setFlags(name.flags() & ~Qt.ItemIsEditable)
+            self.table.setItem(number, 0, name)
+            quantity = QTableWidgetItem(logic.editable_quantity(ingredient))
+            self.table.setItem(number, 1, quantity)
+        self.table.blockSignals(False)
+        self.refresh_suggestions()
 
-    def anadir_ingrediente(self):
-        """Añade el ingrediente o, si ya está, actualiza su cantidad."""
-        nombre = logic.estandarizar(self.nuevo.text(), self.conocidos())
-        if not nombre:
-            self.nuevo.setFocus()
+    def add_ingredient(self):
+        """Add the ingredient or, if already there, update its quantity."""
+        name = logic.standardize(self.new_name.text(), self.known_names())
+        if not name:
+            self.new_name.setFocus()
             return
         try:
-            cantidad, unidad = logic.leer_cantidad(self.nueva_cantidad.text())
+            quantity, unit = logic.parse_quantity(self.new_quantity.text())
         except ValueError:
-            avisar_cantidad(self, nombre)
+            warn_invalid_quantity(self, name)
             return
-        nuevo = {"nombre": nombre, "cantidad": cantidad, "unidad": unidad}
-        clave = logic.normalizar(nombre)
-        for numero, ingrediente in enumerate(self.despensa):
-            if logic.normalizar(ingrediente["nombre"]) == clave:
-                if self.nueva_cantidad.text().strip():
-                    self.despensa[numero] = nuevo
+        new_ingredient = {"name": name, "quantity": quantity, "unit": unit}
+        key = logic.normalize(name)
+        for number, ingredient in enumerate(self.groceries):
+            if logic.normalize(ingredient["name"]) == key:
+                if self.new_quantity.text().strip():
+                    self.groceries[number] = new_ingredient
                 else:
-                    nuevo = ingrediente  # sin cantidad nueva, se conserva la que había
+                    new_ingredient = ingredient  # no new quantity: keep the old one
                 break
         else:
-            self.despensa.append(nuevo)
-        self.guardar_despensa(self.despensa)
-        self.refrescar_despensa()
-        self.tabla.selectRow(self.despensa.index(nuevo))
-        self.nuevo.clear()
-        self.nueva_cantidad.clear()
-        self.nuevo.setFocus()
+            self.groceries.append(new_ingredient)
+        self.save_groceries(self.groceries)
+        self.refresh_groceries()
+        self.table.selectRow(self.groceries.index(new_ingredient))
+        self.new_name.clear()
+        self.new_quantity.clear()
+        self.new_name.setFocus()
 
-    def cambiar_cantidad(self, celda):
-        """Se ha editado una cantidad en la tabla."""
-        ingrediente = self.despensa[celda.row()]
+    def quantity_edited(self, cell):
+        """A quantity was edited in the table."""
+        ingredient = self.groceries[cell.row()]
         try:
-            cantidad, unidad = logic.leer_cantidad(celda.text())
+            quantity, unit = logic.parse_quantity(cell.text())
         except ValueError:
-            avisar_cantidad(self, ingrediente["nombre"])
+            warn_invalid_quantity(self, ingredient["name"])
         else:
-            ingrediente.update(cantidad=cantidad, unidad=unidad)
-            self.guardar_despensa(self.despensa)
-            self.refrescar_sugerencias()
-        self.tabla.blockSignals(True)
-        celda.setText(logic.escribir_cantidad(ingrediente))
-        self.tabla.blockSignals(False)
+            ingredient.update(quantity=quantity, unit=unit)
+            self.save_groceries(self.groceries)
+            self.refresh_suggestions()
+        self.table.blockSignals(True)
+        cell.setText(logic.editable_quantity(ingredient))
+        self.table.blockSignals(False)
 
-    def quitar_ingrediente(self):
-        numero = self.tabla.currentRow()
-        if numero >= 0:
-            del self.despensa[numero]
-            self.guardar_despensa(self.despensa)
-            self.refrescar_despensa()
+    def remove_ingredient(self):
+        number = self.table.currentRow()
+        if number >= 0:
+            del self.groceries[number]
+            self.save_groceries(self.groceries)
+            self.refresh_groceries()
 
-    # --- Pestaña ¿Qué cocino? ---
+    # --- What can I cook? tab ---
 
     @staticmethod
-    def titulo_ficha(receta):
-        raciones = receta["raciones_base"]
+    def card_title(recipe):
+        servings = recipe["base_servings"]
         return (
-            f"<p class='receta'>{escape(receta['nombre'])}</p>"
-            f"<p class='suave'>For {raciones} {'serving' if raciones == 1 else 'servings'}</p>"
+            f"<p class='recipe'>{escape(recipe['name'])}</p>"
+            f"<p class='muted'>For {servings} {'serving' if servings == 1 else 'servings'}</p>"
         )
 
-    def refrescar_sugerencias(self):
-        posibles, casi = logic.que_cocino(self.recetas, self.despensa)
-        html = "<p class='titulo'>Ready to cook</p>" + HUECO
-        for receta in posibles:
-            html += self.ficha(self.titulo_ficha(receta)) + HUECO
-        if not posibles:
-            html += "<p class='suave'>No recipes match your groceries.</p>"
-        html += HUECO + "<p class='titulo'>Almost ready</p>" + HUECO
-        for receta, faltan in casi:
-            html += self.ficha(
-                self.titulo_ficha(receta)
-                + f"<p class='falta'>Missing: {escape(', '.join(faltan))}</p>"
-            ) + HUECO
-        if not casi:
+    def refresh_suggestions(self):
+        ready, almost = logic.what_can_i_cook(self.recipes, self.groceries)
+        html = "<p class='title'>Ready to cook</p>" + GAP
+        for recipe in ready:
+            html += self.card(self.card_title(recipe)) + GAP
+        if not ready:
+            html += "<p class='muted'>No recipes match your groceries.</p>"
+        html += GAP + "<p class='title'>Almost ready</p>" + GAP
+        for recipe, missing in almost:
+            html += self.card(
+                self.card_title(recipe)
+                + f"<p class='missing'>Missing: {escape(', '.join(missing))}</p>"
+            ) + GAP
+        if not almost:
             html += (
-                f"<p class='suave'>No recipes are missing {logic.MAX_FALTAN} "
+                f"<p class='muted'>No recipes are missing {logic.MAX_MISSING} "
                 "ingredients or fewer.</p>"
             )
-        self.sugerencias.setHtml(html)
-        # Recetas o despensa han cambiado: actualizar también el autocompletado.
-        self.nuevo.completer().model().setStringList(self.conocidos())
+        self.suggestions.setHtml(html)
+        # Recipes or groceries have changed: update the autocompletion too.
+        self.new_name.completer().model().setStringList(self.known_names())

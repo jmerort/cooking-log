@@ -1,96 +1,96 @@
-"""Lectura y escritura de la despensa y las recetas (archivos JSON de data/)."""
+"""Reading and writing of the groceries and recipes (JSON files in data/)."""
 
 import json
 import os
 from pathlib import Path
 
-DATOS = Path(__file__).parent / "data"
-RECETAS = DATOS / "recipies.json"
-DESPENSA = DATOS / "groceries.json"
+DATA_DIR = Path(__file__).parent / "data"
+RECIPES = DATA_DIR / "recipes.json"
+GROCERIES = DATA_DIR / "groceries.json"
 
 
-def cargar(ruta):
-    """Lee una lista de un JSON; si el archivo no existe, lo crea vacío."""
-    if not ruta.exists():
-        guardar(ruta, [])
+def load(path):
+    """Read a list from a JSON file; if it doesn't exist, create it empty."""
+    if not path.exists():
+        save(path, [])
     try:
-        datos = json.loads(ruta.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
     except ValueError as error:
-        raise ValueError(f"{ruta.name} is not valid JSON: {error}") from error
-    if not isinstance(datos, list):
-        raise ValueError(f"{ruta.name} must contain a list.")
-    return datos
+        raise ValueError(f"{path.name} is not valid JSON: {error}") from error
+    if not isinstance(data, list):
+        raise ValueError(f"{path.name} must contain a list.")
+    return data
 
 
-def guardar(ruta, datos):
-    """Escribe en un temporal y lo renombra, para no dejar archivos a medias."""
-    ruta.parent.mkdir(parents=True, exist_ok=True)
-    temporal = ruta.with_suffix(".tmp")
-    texto = json.dumps(datos, ensure_ascii=False, indent=2)
-    temporal.write_text(texto + "\n", encoding="utf-8")
-    os.replace(temporal, ruta)
+def save(path, data):
+    """Write to a temporary file and rename it, to avoid half-written files."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = path.with_suffix(".tmp")
+    text = json.dumps(data, ensure_ascii=False, indent=2)
+    temp_path.write_text(text + "\n", encoding="utf-8")
+    os.replace(temp_path, path)
 
 
-def cargar_recetas(ruta=RECETAS):
-    recetas = cargar(ruta)
-    for numero, receta in enumerate(recetas, 1):
-        error = error_en_receta(receta)
+def load_recipes(path=RECIPES):
+    recipes = load(path)
+    for number, recipe in enumerate(recipes, 1):
+        error = recipe_error(recipe)
         if error:
-            raise ValueError(f"{ruta.name}, recipe {numero}: {error}")
-    return recetas
+            raise ValueError(f"{path.name}, recipe {number}: {error}")
+    return recipes
 
 
-def guardar_recetas(recetas, ruta=RECETAS):
-    guardar(ruta, recetas)
+def save_recipes(recipes, path=RECIPES):
+    save(path, recipes)
 
 
-def cargar_despensa(ruta=DESPENSA):
-    """Admite también nombres sueltos, que pasan a ser ingredientes sin cantidad."""
-    despensa = [
-        {"nombre": i, "cantidad": None, "unidad": ""} if isinstance(i, str) else i
-        for i in cargar(ruta)
+def load_groceries(path=GROCERIES):
+    """Also accepts plain names, which become ingredients without a quantity."""
+    groceries = [
+        {"name": i, "quantity": None, "unit": ""} if isinstance(i, str) else i
+        for i in load(path)
     ]
-    if not all(map(es_ingrediente, despensa)):
-        raise ValueError(f"{ruta.name}: {FORMATO_INGREDIENTE}")
-    return despensa
+    if not all(map(is_ingredient, groceries)):
+        raise ValueError(f"{path.name}: {INGREDIENT_FORMAT}")
+    return groceries
 
 
-def guardar_despensa(despensa, ruta=DESPENSA):
-    guardar(ruta, despensa)
+def save_groceries(groceries, path=GROCERIES):
+    save(path, groceries)
 
 
-FORMATO_INGREDIENTE = (
-    "each ingredient needs “nombre” and “unidad” (text) "
-    "and “cantidad” (a number, or null)."
+INGREDIENT_FORMAT = (
+    "each ingredient needs “name” and “unit” (text) "
+    "and “quantity” (a number, or null)."
 )
 
 
-def es_ingrediente(dato):
+def is_ingredient(item):
     return (
-        isinstance(dato, dict)
-        and isinstance(dato.get("nombre"), str)
-        and isinstance(dato.get("unidad"), str)
-        and type(dato.get("cantidad", "")) in (int, float, type(None))
+        isinstance(item, dict)
+        and isinstance(item.get("name"), str)
+        and isinstance(item.get("unit"), str)
+        and type(item.get("quantity", "")) in (int, float, type(None))
     )
 
 
-def error_en_receta(receta):
-    """Describe el primer error de una receta (editada a mano), o None."""
-    if not isinstance(receta, dict):
+def recipe_error(recipe):
+    """Describe the first error in a (hand-edited) recipe, or None."""
+    if not isinstance(recipe, dict):
         return "must be an object {...}."
-    if not isinstance(receta.get("nombre"), str):
-        return "“nombre” is missing."
-    raciones = receta.get("raciones_base")
-    if type(raciones) is not int or not 1 <= raciones <= 8:
-        return "“raciones_base” must be a whole number from 1 to 8."
-    if not isinstance(receta.get("notas"), str):
-        return "“notas” must be text."
-    pasos = receta.get("pasos")
-    if not isinstance(pasos, list) or not all(isinstance(p, str) for p in pasos):
-        return "“pasos” must be a list of texts."
-    ingredientes = receta.get("ingredientes")
-    if not isinstance(ingredientes, list):
-        return "“ingredientes” must be a list."
-    if not all(map(es_ingrediente, ingredientes)):
-        return FORMATO_INGREDIENTE
+    if not isinstance(recipe.get("name"), str):
+        return "“name” is missing."
+    servings = recipe.get("base_servings")
+    if type(servings) is not int or not 1 <= servings <= 8:
+        return "“base_servings” must be a whole number from 1 to 8."
+    if not isinstance(recipe.get("notes"), str):
+        return "“notes” must be text."
+    steps = recipe.get("steps")
+    if not isinstance(steps, list) or not all(isinstance(p, str) for p in steps):
+        return "“steps” must be a list of texts."
+    ingredients = recipe.get("ingredients")
+    if not isinstance(ingredients, list):
+        return "“ingredients” must be a list."
+    if not all(map(is_ingredient, ingredients)):
+        return INGREDIENT_FORMAT
     return None

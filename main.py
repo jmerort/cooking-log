@@ -1,4 +1,4 @@
-"""Punto de entrada de cooking-log: carga los datos y abre la ventana."""
+"""Entry point of cooking-log: loads the data and opens the window."""
 
 import sys
 
@@ -6,23 +6,23 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 
 import storage
 import styles
-from gui import Ventana
+from gui import MainWindow
 
 
 def main():
     app = QApplication(sys.argv)
-    styles.aplicar(app)
+    styles.apply(app)
     try:
-        recetas = storage.cargar_recetas()
-        despensa = storage.cargar_despensa()
+        recipes = storage.load_recipes()
+        groceries = storage.load_groceries()
     except ValueError as error:
-        # Salir sin tocar el archivo, para poder corregirlo a mano.
+        # Quit without touching the file, so it can be fixed by hand.
         QMessageBox.critical(None, "Data error", str(error))
         return 1
-    ventana = Ventana(
-        recetas, despensa, storage.guardar_recetas, storage.guardar_despensa
+    window = MainWindow(
+        recipes, groceries, storage.save_recipes, storage.save_groceries
     )
-    ventana.show()
+    window.show()
     return app.exec()
 
 
