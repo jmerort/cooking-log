@@ -3,12 +3,6 @@
 import re
 import unicodedata
 
-# Always available (recipes can be in Spanish or English).
-BASICS = [
-    "agua", "sal", "sal gruesa", "pimienta", "pimienta negra",
-    "water", "salt", "coarse salt", "pepper", "black pepper",
-]
-
 # A recipe is "almost ready" if at most this many ingredients are missing.
 MAX_MISSING = 2
 
@@ -148,13 +142,10 @@ def leftover(available, required):
 def missing_ingredients(recipe, groceries):
     """What is missing for the recipe (at its base servings), as texts."""
     available = {normalize(i["name"]): i for i in groceries}
-    basics = {normalize(name) for name in BASICS}
     missing = {}
     for ingredient in recipe["ingredients"]:
         key = normalize(ingredient["name"])
         name = clean(ingredient["name"])
-        if key in basics:
-            continue
         if key not in available:
             missing[key] = name
         elif (leftover(available[key], ingredient) or 0) < 0:
@@ -183,15 +174,13 @@ def cook(recipe, servings, groceries):
     groceries are not modified.
     """
     stock = {normalize(i["name"]): i for i in groceries}
-    basics = {normalize(name) for name in BASICS}
     changes, not_subtracted = [], []
     for ingredient in scale(recipe, servings):
         key = normalize(ingredient["name"])
         before = stock.get(key)
         remaining = leftover(before, ingredient) if before else None
         if remaining is None:
-            if key not in basics:
-                not_subtracted.append(clean(ingredient["name"]))
+            not_subtracted.append(clean(ingredient["name"]))
         elif remaining > 0:
             stock[key] = {**before, "quantity": remaining}
             changes.append((before, stock[key]))

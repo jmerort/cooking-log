@@ -82,13 +82,6 @@ class TestComparison(unittest.TestCase):
         self.assertEqual(logic.standardize("Tomate  cherry", known_names), "tomates cherry")
         self.assertEqual(logic.standardize("Atún (lata)", known_names), "atún")
 
-    def test_basics_always_available(self):
-        r = recipe(
-            ("Agua", 1, "l"), ("sal gruesa", 1, ""),
-            ("Pimienta negra", None, ""), ("Salt", None, ""),
-        )
-        self.assertEqual(logic.missing_ingredients(r, []), [])
-
     def test_missing_without_repeats(self):
         r = recipe(
             ("olive oil (pasta)", 3, ""),
@@ -163,7 +156,7 @@ class TestCooking(unittest.TestCase):
         )
         self.assertEqual(updated, groceries(*available))
         self.assertEqual(changes, [])
-        self.assertEqual(not_subtracted, ["oil", "rice", "pasta", "chicken"])
+        self.assertEqual(not_subtracted, ["oil", "rice", "pasta", "chicken", "water"])
 
     def test_no_floating_point_leftovers(self):
         updated, _, _ = self.cook([("milk", 0.1, "l")], [("milk", 0.3, "l")])

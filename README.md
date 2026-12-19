@@ -29,6 +29,7 @@ python3 -m venv .venv
 - `logic.py`: data processing (scaling, comparing recipes with the groceries...).
 - `storage.py`: reads, checks and saves the groceries and the recipes.
 - `data/`: `groceries.json` and `recipes.json`.
+- `tests/`: tests for `logic.py` and `storage.py`.
 
 ## Data
 
@@ -55,5 +56,5 @@ ingredient has `name`, `quantity` and `unit`.
 - "Cooked" subtracts what was used for the selected servings from the groceries,
   after showing a summary. Anything used up is removed from the list; anything
   without a quantity or that can't be compared is left as it is.
-- The basics that are always available (`BASICS`) and how many ingredients can be
-  missing under "Almost ready" (`MAX_MISSING`) can be changed in `logic.py`.
+- How many ingredients can be missing under "Almost ready" (`MAX_MISSING`) can be
+  changed in `logic.py`.

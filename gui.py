@@ -443,10 +443,7 @@ class MainWindow(QMainWindow):
         column.addLayout(input_row)
         column.addWidget(self.table)
         footer = QHBoxLayout()
-        hint = QLabel(
-            "Double-click a quantity to change it. "
-            "Water, salt and pepper are assumed to be available."
-        )
+        hint = QLabel("Double-click a quantity to change it.")
         hint.setProperty("kind", "muted")
         footer.addWidget(hint)
         footer.addStretch()
