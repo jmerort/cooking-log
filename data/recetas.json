@@ -1,0 +1,139 @@
+[
+  {
+    "nombre": "Arroz con pollo rebozado y teriyaki",
+    "raciones_base": 2,
+    "ingredientes": [
+      {
+        "nombre": "arroz",
+        "cantidad": 150,
+        "unidad": "g"
+      },
+      {
+        "nombre": "agua",
+        "cantidad": 300,
+        "unidad": "ml"
+      },
+      {
+        "nombre": "pollo rebozado",
+        "cantidad": 4,
+        "unidad": "trozos"
+      },
+      {
+        "nombre": "aceite de oliva",
+        "cantidad": null,
+        "unidad": ""
+      },
+      {
+        "nombre": "salsa teriyaki",
+        "cantidad": 3,
+        "unidad": "cucharadas"
+      },
+      {
+        "nombre": "sal",
+        "cantidad": null,
+        "unidad": ""
+      },
+      {
+        "nombre": "pimienta negra",
+        "cantidad": null,
+        "unidad": ""
+      }
+    ],
+    "pasos": [
+      "Calentar 1 cucharada de aceite, echar la sal (0,25 cucharaditas) sobre el aceite, añadir el arroz y remover 1 min; añadir el agua, hervir, tapar y bajar el fuego al mínimo 12 min.",
+      "Mientras tanto, cocinar el pollo según el envase (sartén con otra cucharada de aceite 4-5 min por lado, o freidora/horno a 200 °C 15-18 min).",
+      "Enfriar el arroz en un colador con agua fría y escurrirlo bien.",
+      "Montar los tuppers con arroz, pollo, teriyaki y una pizca de pimienta."
+    ],
+    "notas": "A la nevera en menos de 1 hora; consumir en 3-4 días. Si se quiere el pollo menos blando, llevar el teriyaki aparte."
+  },
+  {
+    "nombre": "Arroz con morcilla y tomates cherry",
+    "raciones_base": 2,
+    "ingredientes": [
+      {
+        "nombre": "morcilla",
+        "cantidad": 200,
+        "unidad": "g"
+      },
+      {
+        "nombre": "tomates cherry",
+        "cantidad": 8,
+        "unidad": ""
+      },
+      {
+        "nombre": "arroz",
+        "cantidad": 150,
+        "unidad": "g"
+      },
+      {
+        "nombre": "agua",
+        "cantidad": 300,
+        "unidad": "ml"
+      },
+      {
+        "nombre": "aceite de oliva",
+        "cantidad": null,
+        "unidad": ""
+      },
+      {
+        "nombre": "sal",
+        "cantidad": null,
+        "unidad": ""
+      }
+    ],
+    "pasos": [
+      "Quitar la piel a la morcilla y desmenuzarla; cortar los tomates por la mitad.",
+      "Sofreír en 1 cucharada de aceite a fuego medio 3-4 min.",
+      "Añadir el arroz sin lavar y remover 1 min.",
+      "Echar agua y sal (poca, 0,25 cucharaditas), hervir, tapar y bajar al mínimo 12 min.",
+      "Reposar tapado 5 min.",
+      "Extender en un plato ancho para enfriar rápido y pasar a tuppers."
+    ],
+    "notas": "Nevera 3-4 días. Al recalentar, un chorrito de agua si está seco."
+  },
+  {
+    "nombre": "Macarrones con aceite y orégano, y cachopo",
+    "raciones_base": 2,
+    "ingredientes": [
+      {
+        "nombre": "macarrones",
+        "cantidad": 200,
+        "unidad": "g"
+      },
+      {
+        "nombre": "agua",
+        "cantidad": 2,
+        "unidad": "l"
+      },
+      {
+        "nombre": "sal",
+        "cantidad": null,
+        "unidad": ""
+      },
+      {
+        "nombre": "aceite de oliva",
+        "cantidad": null,
+        "unidad": ""
+      },
+      {
+        "nombre": "orégano seco",
+        "cantidad": 1,
+        "unidad": "cucharadita"
+      },
+      {
+        "nombre": "cachopo",
+        "cantidad": 1,
+        "unidad": ""
+      }
+    ],
+    "pasos": [
+      "Cocinar el cachopo según el envase (horno/freidora a 200 °C o sartén, con 1 cucharada de aceite). Vale congelado o ya preparado.",
+      "Cocer los macarrones en agua con 1 cucharada de sal gruesa el tiempo del envase.",
+      "Escurrir y mezclar con 3 cucharadas de aceite y el orégano en caliente.",
+      "Extender para enfriar y dejar reposar el cachopo.",
+      "Dos recipientes: macarrones por un lado y cachopo por otro; a la nevera en menos de 1 hora."
+    ],
+    "notas": "Nevera 3-4 días. Recalentar por separado; la pasta absorbe el aceite, añadir un chorrito al recalentar."
+  }
+]

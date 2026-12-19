@@ -1,0 +1,62 @@
+[
+  {
+    "nombre": "aceite de oliva",
+    "cantidad": null,
+    "unidad": ""
+  },
+  {
+    "nombre": "arroz",
+    "cantidad": null,
+    "unidad": ""
+  },
+  {
+    "nombre": "cachopo",
+    "cantidad": 1,
+    "unidad": ""
+  },
+  {
+    "nombre": "huevos",
+    "cantidad": null,
+    "unidad": ""
+  },
+  {
+    "nombre": "macarrones",
+    "cantidad": null,
+    "unidad": ""
+  },
+  {
+    "nombre": "morcilla",
+    "cantidad": 200,
+    "unidad": "g"
+  },
+  {
+    "nombre": "pimienta negra",
+    "cantidad": null,
+    "unidad": ""
+  },
+  {
+    "nombre": "queso rallado",
+    "cantidad": null,
+    "unidad": ""
+  },
+  {
+    "nombre": "sal",
+    "cantidad": null,
+    "unidad": ""
+  },
+  {
+    "nombre": "salsa de soja",
+    "cantidad": null,
+    "unidad": ""
+  },
+  {
+    "nombre": "tomates cherry",
+    "cantidad": null,
+    "unidad": ""
+  },
+  {
+    "nombre": "tomate frito",
+    "cantidad": null,
+    "unidad": ""
+  }
+]
